@@ -59,12 +59,20 @@ class AccountController extends Controller
             'current'  => ['required', 'string'],
             'password' => ['required', 'string', 'min:8', 'max:200', 'confirmed'],
         ]);
+        // Gleiche Bremse wie bei den übrigen Bestätigungen: Wer eine offene Sitzung
+        // findet, soll das Passwort hier nicht durchprobieren können
+        // Same throttle as for the other confirmations: whoever finds an open session
+        // must not be able to try out the password here
+        $this->ensureNotThrottled($user, 'current');
         if (! Hash::check($data['current'], $user->password)) {
+            RateLimiter::hit($this->throttleKey($user), 300);
+
             return back()->withErrors(['current' => __('Das bisherige Passwort stimmt nicht.')]);
         }
         if (Hash::check($data['password'], $user->password)) {
             return back()->withErrors(['password' => __('Bitte ein neues Passwort wählen.')]);
         }
+        RateLimiter::clear($this->throttleKey($user));
         $user->forceFill(['password' => $data['password'], 'must_change_password' => false])->save();
         // Alle anderen Sitzungen dieses Kontos enden (Fingerabdruck passt nicht
         // mehr); die laufende bleibt: neuen Fingerabdruck übernehmen, neue Sitzungs-ID
@@ -80,6 +88,9 @@ class AccountController extends Controller
     public function startTwoFactor(Request $request)
     {
         abort_unless(($this->user()['mfa'] ?? Mfa::OPTIONAL) !== Mfa::OFF, 403, 'Zwei-Faktor ist für diese Gruppe ausgeschaltet.');
+        if ($this->account()->hasTwoFactor()) {
+            return $this->alreadySetUp($request);
+        }
         $request->session()->put('2fa.secret', Totp::newSecret());
 
         return redirect()->route('account');
@@ -89,6 +100,11 @@ class AccountController extends Controller
     {
         // wie beim Start: bei Stufe „aus“ keine Einrichtung / as at the start: no set-up at level "off"
         abort_unless(($this->user()['mfa'] ?? Mfa::OPTIONAL) !== Mfa::OFF, 403, 'Zwei-Faktor ist für diese Gruppe ausgeschaltet.');
+        // Ein eingerichteter zweiter Faktor lässt sich nicht über eine zweite offene Sitzung ersetzen
+        // A second factor that is set up cannot be replaced via a second open session
+        if ($this->account()->hasTwoFactor()) {
+            return $this->alreadySetUp($request);
+        }
         $request->validate(['code' => ['required', 'string', 'max:10']]);
         $secret = $request->session()->get('2fa.secret');
         $step = $secret ? Totp::verify($secret, preg_replace('/\s+/', '', $request->input('code'))) : null;
@@ -109,6 +125,13 @@ class AccountController extends Controller
         return redirect()->route('account')
             ->with('2fa.codes', $user->newRecoveryCodes())
             ->with('ok', __('Zwei-Faktor-Anmeldung ist eingeschaltet.'));
+    }
+
+    private function alreadySetUp(Request $request)
+    {
+        $request->session()->forget('2fa.secret');
+
+        return redirect()->route('account')->withErrors(['code' => __('Die Zwei-Faktor-Anmeldung ist schon eingerichtet. Zum Wechseln bitte zuerst ausschalten.')]);
     }
 
     public function recoveryCodes(Request $request)
@@ -145,16 +168,10 @@ class AccountController extends Controller
      */
     private function passwordOk(Request $request, User $user): bool
     {
-        // Bremse wie beim Code der Anmeldung: 5 Fehlversuche je Konto, dann 5 Minuten Pause
-        // Throttle like the sign-in code: 5 failed attempts per account, then a 5-minute pause
-        $key = 'account-confirm:' . $user->id;
-        if (RateLimiter::tooManyAttempts($key, 5)) {
-            throw ValidationException::withMessages(['password' => __('Zu viele Fehlversuche. Bitte in :minuten Minuten erneut versuchen.', [
-                'minuten' => (int) ceil(RateLimiter::availableIn($key) / 60),
-            ])]);
-        }
+        $key = $this->throttleKey($user);
+        $this->ensureNotThrottled($user, 'password');
 
-        $input = (string) $request->input('password', '');
+        $input = is_string($request->input('password')) ? $request->input('password') : '';
         if ($user->isLocal()) {
             $ok = $user->password && Hash::check($input, $user->password);
         } else {
@@ -172,5 +189,24 @@ class AccountController extends Controller
         $ok ? RateLimiter::clear($key) : RateLimiter::hit($key, 300);
 
         return $ok;
+    }
+
+    private function throttleKey(User $user): string
+    {
+        return 'account-confirm:' . $user->id;
+    }
+
+    /**
+     * Bremse wie beim Code der Anmeldung: 5 Fehlversuche je Konto, dann 5 Minuten Pause
+     *
+     * Throttle like the sign-in code: 5 failed attempts per account, then a 5-minute pause
+     */
+    private function ensureNotThrottled(User $user, string $field): void
+    {
+        if (RateLimiter::tooManyAttempts($this->throttleKey($user), 5)) {
+            throw ValidationException::withMessages([$field => __('Zu viele Fehlversuche. Bitte in :minuten Minuten erneut versuchen.', [
+                'minuten' => (int) ceil(RateLimiter::availableIn($this->throttleKey($user)) / 60),
+            ])]);
+        }
     }
 }

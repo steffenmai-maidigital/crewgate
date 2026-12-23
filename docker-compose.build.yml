@@ -1,0 +1,14 @@
+# Selbst bauen, z. B. nach eigenen Änderungen. Dann SOURCE_URL auf das eigene Repo setzen (AGPL).
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+# „pull: true“ holt bei jedem Bau das aktuelle PHP-Image mit seinen Sicherheitspatches.
+#
+# Build it yourself, e.g. after your own changes. Then point SOURCE_URL to your own repo (AGPL).
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+# "pull: true" fetches the current PHP image with its security patches on every build.
+services:
+  app:
+    image: crewgate:local
+    build: { context: ., pull: true }
+  scheduler:
+    image: crewgate:local
+    build: { context: ., pull: true }

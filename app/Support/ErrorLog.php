@@ -56,7 +56,7 @@ class ErrorLog
                 if ($time->lt($limit)) {
                     continue;
                 }
-                $hits[] = [$time->timestamp, mb_substr($line, 0, 420)];
+                $hits[] = [$time->timestamp, mb_substr(self::withoutValues($line), 0, 420)];
             }
         }
 
@@ -65,6 +65,23 @@ class ErrorLog
             'lines' => array_column(array_slice($hits, -$max), 1),
             'count' => count($hits),
         ];
+    }
+
+    /**
+     * Datenbankfehler ohne die Abfrage: Einträge älterer Versionen enthalten dort Namen, Angaben und
+     * Passwort-Hashes. Fehlertext und Fehlernummer bleiben.
+     *
+     * Database errors without the query: entries of older versions contain names, details and password
+     * hashes there. The error text and the error reference remain.
+     */
+    private static function withoutValues(string $line): string
+    {
+        $cut = strpos($line, ', SQL: ');
+        if ($cut === false) {
+            return $line;
+        }
+        $reference = preg_match('/"reference":"[A-Z0-9]+"/', $line, $m) ? ' {'.$m[0].'}' : '';
+        return substr($line, 0, $cut).')'.$reference;
     }
 
     /** Alle Protokolldateien leeren (die Dateien bleiben bestehen) / Empty all log files (the files remain) */

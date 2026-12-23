@@ -11,15 +11,15 @@ Anwendung. Für die tägliche Arbeit im Portal gibt es das
 | | |
 |---|---|
 | **Technik** | Laravel (PHP 8.4), SQLite, Apache – alles in einem Docker-Container |
-| **Anmeldung** | eigene Konten (Menü **Benutzer**) und optional ein Verzeichnis: Active Directory, Samba AD, OpenLDAP, Univention (PHP-Erweiterung `ldap`, Baustein `App\Support\Directory`) |
+| **Anmeldung** | eigene Konten (Menü **Benutzer**) und optional ein Verzeichnis: Active Directory, Samba AD, OpenLDAP, Univention (PHP-Erweiterung `ldap`, Komponente `App\Support\Directory`) |
 | **Berechtigungen** | bei eigenen Konten per Haken unter **Benutzer**, bei Verzeichniskonten über Gruppen |
 | **Daten** | SQLite-Datei im Volume `app-data` (`/data/database.sqlite`) |
 | **Protokoll** | append-only, SHA-256-Hash-Kette, CSV- und PDF-Export |
 
-Installiert wird aus dem Quellcode mit Docker Compose – auf einem
-Linux-Server, einer VM, einem Mini-PC oder einem NAS mit Container-Oberfläche.
-Die Anleitungen dazu liegen unter `installation/docker.md` und
-`installation/reverse-proxy.md`, ein Beispiel für ein NAS unter `installation/synology.md`.
+Installiert wird mit Docker Compose – auf einem Linux-Server, einer VM, einem
+Mini-PC oder einem NAS mit Container-Oberfläche. Die Anleitungen dazu liegen
+unter `installation/docker.md` und `installation/reverse-proxy.md`, ein Beispiel
+für ein NAS unter `installation/synology.md`.
 
 ---
 
@@ -28,26 +28,31 @@ Die Anleitungen dazu liegen unter `installation/docker.md` und
 ### 2.1 Docker mit Compose
 
 ```bash
-git clone https://github.com/steffenmai-maidigital/crewgate.git
-cd crewgate
-docker compose up -d --build
+docker compose up -d
 ```
 
-Die Anwendung läuft anschließend auf **Port 7101**. Im Auslieferungszustand
-ist der Demo-Modus aktiv (`DEMO_MODE: "true"` in der `docker-compose.yml`).
-Details: `installation/docker.md`.
+im Ordner mit der `docker-compose.yml`. Die Anwendung läuft anschließend auf
+**Port 7101** im Normalbetrieb: Der erste Start legt das Konto `admin` an, sein
+Startpasswort steht im Container-Protokoll (`docker compose logs app`). Zum
+Ausprobieren den Demo-Modus einschalten (siehe 3a). Schritt für Schritt:
+`installation/docker.md`.
 
 ### 2.2 Container-Oberfläche (z. B. auf einem NAS)
 
-Projektordner auf das Gerät kopieren, in der Container-Oberfläche ein Projekt
-aus der `docker-compose.yml` anlegen und starten. Die Anwendung läuft auf
-**Port 7101**; der Demo-Modus ist standardmäßig aktiv. Schritt für Schritt am
+In der Container-Oberfläche ein Projekt aus der `docker-compose.yml` anlegen
+und starten. Die Anwendung läuft auf **Port 7101**. Schritt für Schritt am
 Beispiel einer Synology: `installation/synology.md`.
 
 ### 2.3 Nach dem Start
 
 Migrationen laufen automatisch. Ein zweiter Container (`scheduler`) übernimmt
 die zeitgesteuerten Aufgaben (Löschung, Gruppen-Sync, Audit-Bericht).
+
+**Zeitzone:** Alle Zeitangaben und der Zeitplan gelten in `Europe/Berlin`. Eine
+andere Zeitzone setzt die Umgebungsvariable `APP_TIMEZONE` bei beiden Diensten,
+z. B. `APP_TIMEZONE: "Europe/London"`. Versionen bis 26112001 rechneten trotz
+dieser Angabe in UTC, also ein bis zwei Stunden früher. Einträge aus dieser Zeit
+bleiben, wie sie sind; das Protokoll hält den Wechsel als eigenen Eintrag fest.
 
 ### 2.4 Aktualisieren (sicheres Update)
 
@@ -64,12 +69,8 @@ Beim Start prüft der App-Container automatisch (`app:upgrade`):
 **Rollback**: Container stoppen, gewünschtes Backup aus `/data/backups/` als
 `database.sqlite` zurückkopieren, das dazu passende Paket einspielen, starten.
 
-### 2.4a Klassisch aktualisieren
-
-Neuen Stand holen (`git pull` bzw. neue Dateien über den Ordner kopieren) und das Projekt neu erstellen/starten.
-Migrationen werden automatisch nachgezogen; ein `--no-cache`-Build ist nur
-nötig, wenn sich das `Dockerfile` geändert hat. Nach CSS-Änderungen im Browser
-einmal **Strg+F5** drücken.
+Neue Version holen und starten: `installation/betrieb.md`. Nach Änderungen an
+der Oberfläche im Browser einmal **Strg+F5** drücken.
 
 ---
 
@@ -87,9 +88,9 @@ wird bei jedem Paket-Build hochgezählt (`config/version.php`).
 
 ## 3a. Demo-Modus
 
-Mit `DEMO_MODE=true` ersetzt eine interne Benutzerverwaltung das Active
-Directory. E-Mails werden nicht versendet, sondern nur protokolliert (sichtbar
-im **Mail-Log**).
+Ausgeliefert wird CrewGate mit `DEMO_MODE: "false"`. Mit `DEMO_MODE=true` ersetzt
+eine interne Benutzerverwaltung das Active Directory. E-Mails werden nicht
+versendet, sondern nur protokolliert (sichtbar im **Mail-Log**).
 
 Demo-Konten (Passwort jeweils `demo`):
 
@@ -103,7 +104,7 @@ Demo-Konten (Passwort jeweils `demo`):
 | `rita.audit` | Auditorin – Protokoll und Exporte |
 
 Beim ersten Start entstehen Rollen, Felder, Produktkategorien, Produkte, eine
-Beispiel-Lizenz und **vier Beispielvorgänge** in allen Status (Vorbereitung,
+Beispiel-Lizenz und **Beispielvorgänge** in allen Status (Vorbereitung,
 in Bearbeitung, wartet auf HR-Abschluss, abgeschlossen). Die Demodaten werden
 nur angelegt, wenn die Datenbank noch keine Vorgänge enthält.
 
@@ -124,7 +125,8 @@ Footer-Farbe sowie Footer-Text. Ein SVG-Logo darf keine Skripte, Ereignisse
 (`onload` …), Verweise nach außen oder eingebetteten Inhalte enthalten; sonst
 lehnt CrewGate es mit einer Meldung ab. Die Dateiendung bestimmt der Inhalt der
 Datei, nicht ihr Name. Die Farben gelten in hellem und dunklem Modus
-und erscheinen auch im PDF-Audit-Bericht.
+und erscheinen auch im PDF-Audit-Bericht und in den E-Mails. Bleibt die Farbe
+von CrewGate stehen (`#23438c`, Footer `#1c2530`), gilt sie als nicht gewählt.
 
 ### 4.1a Fristen & Erinnerungen (Texte anpassbar)
 Beim Anlegen eines Vorgangs kann HR zwei optionale Fristen setzen:
@@ -134,14 +136,24 @@ Vorbereitung, geht automatisch **eine** Erinnerung mit der Zusammenfassung
 der offenen Aufgaben (fehlende Pflichtangaben je Abteilung) an den
 Vorgesetzten. Erinnerungen an die ausstehenden Abteilungen werden nur
 versendet, wenn der Schalter unter *Einstellungen → E-Mail-Versand* aktiviert
-ist. Überschrittene Fristen werden auf der Vorgangsseite rot angezeigt; alle
+ist. Lässt sich eine Erinnerung nicht versenden, folgt am nächsten Tag ein neuer
+Versuch. Überschrittene Fristen werden auf der Vorgangsseite rot angezeigt; alle
 Erinnerungen erscheinen im Mail-Log. Die Texte beider Erinnerungen sind unter
 *Einstellungen → E-Mail-Vorlagen* je in Deutsch und Englisch anpassbar
 (Platzhalter u. a. `{due_date}`, `{tasks}` bzw. `{data}`).
 
 ### 4.2 E-Mail-Versand
 SMTP-Server, Port, Verschlüsselung (STARTTLS/SMTPS/keine), Benutzername,
-Passwort (leer lassen = unverändert), Absenderadresse und -name.
+Passwort (leer lassen = unverändert), Absenderadresse und -name. Das Passwort
+wird mit dem `APP_KEY` verschlüsselt gespeichert.
+
+- **STARTTLS** ist verbindlich: Bietet der Mailserver es nicht an, versendet
+  CrewGate nichts, statt das Passwort im Klartext zu schicken.
+- **Keine** versucht auch dann keine Verschlüsselung, wenn der Server sie
+  anbietet.
+- Antwortet der Mailserver nicht, bricht jeder Versand nach 10 Sekunden ab. HR
+  und Vorgesetzte sehen nach dem Anlegen bzw. Absenden, wer keine E-Mail
+  bekommen hat.
 
 **Portal-Link für E-Mails**: Der pauschale Link, der in allen E-Mails steht
 (z. B. `https://onboarding.firma.local`). Es wird nie direkt auf einen Vorgang
@@ -189,8 +201,8 @@ alle übrigen; Verzeichnisgruppen mit Pflicht (eine je Zeile). Die strengste
 Stufe gewinnt. Pflicht ohne Einrichtung sperrt die Anwendung bis zur
 Einrichtung unter **Mein Konto** (QR-Code, Wiederherstellungscodes). Eine
 strengere Stufe gilt ab der nächsten Seite, auch für bereits angemeldete
-Benutzer; eine mildere erst nach der nächsten Anmeldung. Verzeichnisgruppen
-mit Pflicht wirken ab der nächsten Anmeldung.
+Benutzer; eine mildere erst nach der nächsten Anmeldung. Das gilt auch für
+Verzeichnisgruppen mit Pflicht.
 Ausnahmen je Benutzer und „Zwei-Faktor zurücksetzen“ (Handy verloren) unter
 **Benutzer → Bearbeiten**.
 
@@ -211,6 +223,9 @@ lassen sich nur sperren.
   setzt der Admin es zurück, enden alle. Das eigene Passwort ändert der Admin
   unter **Mein Konto** (oder im eigenen Bearbeiten-Formular), nicht per
   „Passwort zurücksetzen“.
+  Mit einem Verzeichniskonto endet die Anmeldung spätestens nach 10 Stunden.
+  Soll ein im Verzeichnis gesperrtes Konto sofort draußen sein, das Konto auch
+  hier sperren.
 
 ### 4.4 Berechtigungen (Gruppen im Verzeichnis)
 Für Verzeichniskonten hängen die Rechte an Gruppen — als vollständiger DN
@@ -221,8 +236,8 @@ Ist das Verzeichnis eingeschaltet, löst CrewGate einen Gruppennamen beim
 Speichern zum vollständigen DN auf und speichert den DN – für diese vier
 Gruppen, die **Verzeichnisgruppen mit Pflicht** (Abschnitt 3) und die Gruppe je
 Rolle. Gibt es den Namen in mehreren OUs, erscheint eine Meldung am Feld, und
-der alte Wert bleibt; die übrigen Einstellungen sind gespeichert. Dann den
-vollständigen DN eintragen. Ist das Verzeichnis aus oder nicht erreichbar,
+**nichts** wird gespeichert; die Eingaben bleiben im Formular stehen. Dann den
+vollständigen DN eintragen und erneut speichern. Ist das Verzeichnis aus oder nicht erreichbar,
 bleibt die Eingabe, wie sie ist.
 
 | Einstellung | Wirkung |
@@ -237,14 +252,33 @@ Benutzer. Rechte eigener Konten (Menü **Benutzer**) gelten dagegen ab der
 nächsten Seite; ein gesperrtes oder gelöschtes Konto wird sofort abgemeldet.
 
 ### 4.5 Aufbewahrung & automatische Löschung
-Schalter *Abgeschlossene Vorgänge automatisch löschen* plus Frist in Monaten
-(1–120). Die Prüfung läuft täglich um **02:00 Uhr**. Jede Löschung wird
-protokolliert; die Protokolleinträge selbst bleiben erhalten.
+Schalter *Abgeschlossene und abgebrochene Vorgänge automatisch löschen* plus
+Frist in Monaten (1–120), gerechnet ab dem Abschluss bzw. dem Abbruch. Die
+Prüfung läuft täglich um **02:00 Uhr**. Vorgänge, die nie abgesendet wurden, löscht
+sie nicht; das erledigt HR von Hand.
+
+Beim Löschen – automatisch oder durch HR – verschwindet nicht nur der Vorgang:
+
+| | |
+|---|---|
+| **Verschwindet** | der Vorgang mit allen Feldwerten, Notizen und Quittierungen; in Protokoll und Mail-Log der Name, die Feldwerte, Empfänger, Betreff und Text der E-Mails |
+| **Bleibt** | im Protokoll je Eintrag Zeitpunkt, handelnder Benutzer, Aktion und Vorgangsnummer; je Löschung ein Eintrag mit Prozess, Status, Datum und Anzahl der gelöschten Werte sowie ein Eintrag über die Kürzung |
+| **Nicht erreichbar für CrewGate** | bereits versendete E-Mails in den Postfächern, heruntergeladene CSV- und PDF-Dateien, Audit-Berichte in Postfächern |
+
+**Sicherungen** enthalten die Angaben weiter: die nächtlichen bis zum Ende von
+`BACKUP_KEEP_DAYS`. Sicherungen in `backups/manual` („Jetzt sichern“) und die
+Datenbankkopien vor jedem Update (`/data/backups`, die letzten 10) löscht
+CrewGate nicht nach Alter; bei Bedarf von Hand löschen.
+
+Die erste nächtliche Prüfung nach dem Update auf diese Version kürzt auch die
+Einträge zu Vorgängen, die eine ältere Version schon gelöscht hat. Das lässt
+sich nicht rückgängig machen. Ist die automatische Löschung ausgeschaltet,
+passiert nichts davon.
 
 ### 4.6 Monatlicher Audit-Bericht
 Optional: am **1. des Monats um 06:00 Uhr** geht der PDF-Bericht automatisch
-raus – entweder an eine feste Adresse oder an die E-Mail-Adressen aller
-Mitglieder der Auditoren-Gruppe (aus dem AD gelesen).
+raus – entweder an eine feste Adresse oder an alle Auditoren (eigene Konten mit
+Auditor-Recht und Mitglieder der Auditoren-Gruppe).
 
 ### 4.7 Lizenz
 Firma (Lizenznehmer) und 20-stelliger Lizenzschlüssel. Aufbau:
@@ -267,11 +301,16 @@ hat aber **keine funktionalen Auswirkungen**.
 ### 4.8 E-Mail-Vorlagen
 Die Texte der Vorgesetzten-Mail und der Rollen-Benachrichtigung lassen sich je
 Sprache anpassen (leer = eingebauter Standardtext). Platzhalter: `{name}`,
-`{department}`, `{date}`, `{role}`, `{data}`, `{link}`, `{supervisor}`.
-`{role}` ist im englischen Text der englische Name der Rolle (falls gepflegt).
+`{first_name}`, `{last_name}`, `{department}`, `{date}`, `{role}`, `{data}`,
+`{link}`, `{supervisor}`, `{process}`. `{role}` und `{process}` stehen im
+englischen Text mit ihrem englischen Namen (falls gepflegt).
 Der Standardtext fordert die Abteilungen auf, sich im Portal einzuloggen und
 **Erhalt und Umsetzung zu quittieren** – mit dem Portal-Link aus den
 Einstellungen. Versendet wird immer zweisprachig (erst Deutsch, dann Englisch).
+
+Aus dem Text entsteht die gestaltete E-Mail in der Header-Farbe: Zeilen mit
+`- Bezeichnung: Wert` werden zur Tabelle, der Portal-Link zum Knopf. Programme
+ohne HTML zeigen den reinen Text; er steht auch im Mail-Log.
 
 ### 4.9 API (v2)
 API-Token für die Schnittstelle `/api/v2/cases` (die alte Adresse
@@ -299,8 +338,9 @@ lassen. Einfacher Text: Leerzeile = neuer Absatz, `# ` am Zeilenanfang =
 Menüpunkt **Rollen**. Eine Rolle entspricht einer AD-Gruppe und damit einer
 Abteilung im Workflow.
 
-- **AD-Gruppen jetzt einlesen** – synchronisiert die Gruppen aus dem AD
-  (läuft zusätzlich nächtlich automatisch)
+- **Gruppen aus dem Verzeichnis einlesen** – legt für neue Gruppen eine Rolle an
+  (läuft zusätzlich nächtlich). Vorhandene Rollen behalten ihren Namen, auch
+  wenn er anders lautet als die Gruppe
 - **Reihenfolge** – bestimmt die Sortierung in Listen, Formularen, Mails und
   Exporten
 - **Name (EN, optional)** – englischer Name der Abteilung. Die englische
@@ -316,7 +356,12 @@ Abteilung im Workflow.
   zusätzlich einsehen darf. Diese Daten erscheinen auch in der E-Mail
   (Beispiel: IT sieht die Bestellung des Einkaufs)
 - **Im Workflow** – nur solche Rollen erhalten Benachrichtigungen und müssen
-  quittieren
+  quittieren. Fällt durch das Abschalten die letzte offene Quittierung eines
+  laufenden Vorgangs weg, geht er weiter zum HR-Abschluss
+
+> **Löschen** entfernt mit der Rolle ihre Felder, deren Angaben in allen Vorgängen
+> und ihre Quittierungen; die Rückfrage nennt die Zahlen. Sollen sie bleiben, die
+> Rolle nur aus dem Workflow nehmen.
 
 Eine feste Rolle **„HR (Anlage des Vorgangs)"** ist nicht Teil des Workflows.
 Ihre Felder kennen zwei Zusatzoptionen:
@@ -330,7 +375,7 @@ Ihre Felder kennen zwei Zusatzoptionen:
   (z. B. die Stellenbezeichnung)
 
 ### Delegierte Pflege
-Rollen-Mitglieder können unter **Verwaltung** die **Felder und Produkte ihrer
+Rollen-Mitglieder können unter **Felder** und **Produkte** die Einträge **ihrer
 eigenen Rolle** pflegen – die IT also ihre IT-Felder, der Einkauf seinen
 Produktkatalog. Rollen, Kategorien und Einstellungen bleiben Administratoren
 vorbehalten.
@@ -343,8 +388,8 @@ Eingebaut sind vier Prozessarten: **Einstellung**, **Stellenwechsel**,
 **Austritt** und **Stammdatenänderung** (z. B. Namenswechsel nach Heirat).
 Unter dem Menüpunkt **Prozesse** legen HR und Administratoren zusätzlich
 eigene Arten an – etwa eine **Azubi-Übernahme** mit verkürztem Workflow:
-Pro Prozess werden die **beteiligten Abteilungen** angehakt (keine Auswahl =
-alle). Nicht beteiligte Abteilungen erhalten keine E-Mail, müssen nicht
+Pro Prozess werden die **beteiligten Abteilungen** angehakt (keine oder alle
+angehakt = alle, auch später angelegte). Nicht beteiligte Abteilungen erhalten keine E-Mail, müssen nicht
 quittieren, und ihre Felder werden weder abgefragt noch geprüft. Eingebaute
 Prozesse lassen sich umbenennen, verkürzen und deaktivieren, aber nicht
 löschen; eigene Prozesse sind löschbar, solange keine Vorgänge sie verwenden. HR wählt die Art beim Anlegen des Vorgangs; das Datumsfeld heißt
@@ -353,7 +398,7 @@ Quittierung durch die Abteilungen und HR-Abschluss sind bei allen Arten
 identisch. In allen Listen und E-Mails wird die Prozessart angezeigt
 (Platzhalter `{process}` in den Vorlagen).
 
-Jedes Feld trägt Checkboxen für die drei Prozesse: So gelten Felder wahlweise
+Jedes Feld trägt Checkboxen für alle Prozesse: So gelten Felder wahlweise
 für alle Prozesse, nur für einzelne (z. B. „Möbelauswahl" nicht beim Austritt)
 oder exklusiv für einen (z. B. „Konten deaktivieren" nur beim Austritt).
 Formulare, Pflichtfeld-Prüfungen und E-Mails berücksichtigen automatisch nur
@@ -380,7 +425,7 @@ Weitere Eigenschaften:
 - **Regulärer Ausdruck** ohne Delimiter, z. B. `^P-\d{5}$`
 - **Hinweistext bei Fehleingabe**, z. B. „Format: P-12345"
 - **Pflichtfeld** – wird beim Absenden durch den Vorgesetzten und beim
-  Quittieren geprüft
+  Quittieren geprüft, nicht beim Zwischenspeichern
 - **Reihenfolge** und **Aktiv**
 
 > Deaktivierte Felder verschwinden aus den Formularen, bereits erfasste Werte
@@ -401,7 +446,8 @@ einem **Produktauswahl-Feld**. Nur zugeordnete Produkte erscheinen im
 jeweiligen Feld.
 
 Deaktivierte Produkte tauchen nicht mehr in der Auswahl auf, bleiben aber in
-bestehenden Vorgängen sichtbar. Der **Bereinigen**-Button (Administratoren)
+bestehenden Vorgängen sichtbar und gewählt. Gelöschte Produkte erscheinen dort als
+„gelöschtes Produkt“ mit ihrer Nummer. Der **Bereinigen**-Button (Administratoren)
 löscht Produkte, die seit mehr als 6 Monaten deaktiviert sind.
 
 ---
@@ -424,15 +470,47 @@ Menüpunkt **Protokoll** (HR, Administratoren, Auditoren). Jeder Eintrag ist
 ISO/IEC 27001 A.8.15).
 
 Protokolliert werden: Anlage, Datenpflege, Quittierungen, Abschluss, Abbruch,
-Löschungen (automatisch und manuell), E-Mail-Versand, Einstellungsänderungen
-und Exporte.
+Löschungen (automatisch und manuell), E-Mail-Versand, Anmeldungen, Exporte und
+Änderungen an Einstellungen, Benutzern, Rollen, Feldern, Prozessen und
+Produkten – bei den letzten fünf mit altem und neuem Wert, bei Konten ohne den
+Inhalt von Name, E-Mail und Passwort.
+
+**Hash-Kette prüfen** (Knopf auf der Seite, auch
+`docker exec crewgate php artisan audit:verify`, Rückgabewert 1 bei einem Fehler)
+rechnet die Kette nach. Jeder Eintrag ist danach eines von dreien:
+
+- **unverändert**
+- **gekürzt**: Der Vorgang ist gelöscht, die persönlichen Angaben sind entfernt
+  (siehe 4.5). Das gilt nur, wenn ein eigener Eintrag „Persönliche Angaben aus
+  Protokoll und Mail-Log entfernt“ ihn mit Nummer und Prüfsumme nennt
+- **verändert**: Die Meldung nennt den ersten betroffenen Eintrag
+
+Einträge aus Versionen bis 26112001 konnten bei gleichzeitigen Zugriffen
+denselben Vorgänger bekommen. Die Prüfung erkennt das und zählt sie getrennt;
+ihr Inhalt ist unverändert. Die Kette schützt nicht vor jemandem, der die ganze
+Datenbank neu schreibt: Wer das ausschließen will, legt regelmäßig einen Export
+außerhalb des Servers ab.
 
 - **CSV-Export** mit zweisprachigen Spaltenköpfen. Zellen, die mit `=`, `+`,
   `-`, `@`, Tabulator oder Apostroph beginnen, bekommen ein Apostroph davor,
-  damit Tabellenprogramme sie nicht als Formel ausführen. Wer die Hash-Kette
-  aus dem Export nachrechnet, entfernt dieses eine Apostroph vorher.
+  damit Tabellenprogramme sie nicht als Formel ausführen.
 - **PDF-Audit-Bericht** mit Firmen-Branding, Export-Zeitstempel, Löschungen,
-  den zuletzt eingestellten Mitarbeitern und dem vollständigen Protokoll
+  den zuletzt angelegten Vorgängen und dem vollständigen Protokoll. Er entsteht
+  Zeile für Zeile, 50.000 Einträge brauchen unter 100 MB Speicher. Reicht der
+  Speicher nicht, erscheint eine Meldung; der CSV-Export hat keine Grenze.
+
+**Nachrechnen aus dem CSV-Export** (vorher das eine Apostroph am Anfang einer Zelle
+entfernen, leere Werte als leerer Text, Teile mit `|` verbunden):
+
+```
+Inhalts-Hash = SHA-256( Salt | Name | Details als JSON, "null" wenn leer )
+Hash         = SHA-256( v2 | Hash des Vorgängers | Zeitpunkt | Typ | Benutzer |
+                        Vorgang-ID | Ereignis | Inhalts-Hash )
+```
+
+„System“ in der Spalte Benutzer steht für einen leeren oder den gleichlautenden
+Wert. Einträge ohne Inhalts-Hash stammen aus Versionen bis 26112001:
+`SHA-256( Vorgänger | Zeit mit +00:00 | Typ | Benutzer | Vorgang-ID | Name | Ereignis | Details )`.
 
 ---
 
@@ -477,6 +555,7 @@ Container-Oberfläche.
 | „Die Gruppe … gibt es mehrfach im Verzeichnis“ | Der Gruppenname steht in mehreren OUs; den vollständigen DN eintragen |
 | Benutzer sieht Menüpunkte nicht | eigenes Konto: Rechte unter **Benutzer** (wirken ab der nächsten Seite); Verzeichniskonto: Gruppen in den Einstellungen prüfen, dann neu anmelden |
 | Rollen fehlen | von Hand anlegen oder „Gruppen aus dem Verzeichnis einlesen“, ggf. Gruppenfilter prüfen |
+| Uhrzeiten vor dem Update liegen ein bis zwei Stunden zurück | Versionen bis 26112001 speicherten in UTC; siehe 2.3 |
 | Alte Optik nach Update | Browser-Cache: Strg+F5 |
 | Scheduler startet in Schleife neu, Log: „bootstrap/cache directory must be present and writable" | Image ohne www-data-Rechte auf bootstrap/cache – einmal mit Image-Neubau aktualisieren (`docker compose up -d --build` bzw. Projekt neu erstellen); ab diesem Build setzt Image und Entrypoint die Rechte selbst |
 | Fehler 500 auf allen Seiten, Log: „Permission denied" bei storage/framework/sessions | Storage-Volume gehört root statt www-data. Einmalig: `docker compose exec app chown -R www-data:www-data /var/www/html/storage /var/www/html/public/uploads /data`. Ab dieser Version erzwingt der Start die Rechte automatisch (Scheduler läuft als www-data) |
@@ -511,7 +590,7 @@ Authentifizierung, Endpunkte, Beispiele, Sicherheitsempfehlungen).
 ## 15. CSV-Massenimport (HR) – geführter Assistent
 
 Der Import läuft als Assistent in drei Schritten (Menü: „Neuen Vorgang
-anlegen" → „Import-Assistenten öffnen"):
+anlegen" → „Mehrere per CSV anlegen"):
 
 1. **Vorlage herunterladen** – immer die aktuelle Vorlage verwenden; sie
    enthält die passenden Spalten und Beispielzeilen mit den tatsächlich
@@ -529,5 +608,7 @@ anlegen" → „Import-Assistenten öffnen"):
 
 Hinweise: Trennzeichen `;` oder `,`, Datum `TT.MM.JJJJ` oder `JJJJ-MM-TT`;
 unbekannte Prozesse oder unlesbare Daten werden je Zeile als Hinweis markiert
-und im Schritt 3 korrigiert. Jede Anlage erscheint im Protokoll als „per
-CSV-Import-Assistent".
+und im Schritt 3 korrigiert, ebenso ein Tag, den es nicht gibt (31.02.). Dateien aus
+Excel in Windows-1252 werden umgewandelt. Die **Anlage-Felder** (z. B.
+Stellenbezeichnung) trägt HR in Schritt 3 je Zeile ein; Pflichtfelder gelten wie im
+Formular. Jede Anlage erscheint im Protokoll als „per CSV-Import-Assistent".

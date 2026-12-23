@@ -81,6 +81,36 @@ class Onboarding extends Model
         return $this->workflowRoles()->reject(fn ($r) => in_array($r->id, $done, true))->values();
     }
 
+    /**
+     * Frist der Station, bei der der Vorgang gerade liegt (Vorgesetzter oder Abteilungen)
+     *
+     * Due date of the station the case is currently at (supervisor or departments)
+     */
+    public function dueDate(): ?\Illuminate\Support\Carbon
+    {
+        return match ($this->status) {
+            'draft' => $this->supervisor_due_date ?? $this->roles_due_date,
+            'open'  => $this->roles_due_date,
+            default => null,
+        };
+    }
+
+    /** Tage bis zur Frist: 0 = heute, negativ = überfällig / Days until the due date: 0 = today, negative = overdue */
+    public function daysLeft(): ?int
+    {
+        $due = $this->dueDate();
+
+        return $due ? (int) round(today()->diffInDays($due->copy()->startOfDay(), false)) : null;
+    }
+
+    /** Dringendes zuerst: Überfälliges, dann nach Frist oder Datum / Urgent ones first: overdue, then by due date or date */
+    public function urgency(): string
+    {
+        $day = $this->dueDate() ?? $this->start_date;
+
+        return (($this->daysLeft() ?? 0) < 0 ? '0' : '1') . ($day?->format('Y-m-d') ?? '9999-12-31') . sprintf('%08d', $this->id);
+    }
+
     public function statusLabel(): string
     {
         return match ($this->status) {

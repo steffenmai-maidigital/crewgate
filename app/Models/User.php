@@ -6,6 +6,7 @@ use App\Models\Concerns\TwoFactor;
 use App\Support\Directory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Benutzerkonto. Zwei Herkünfte (auth_source):
@@ -46,6 +47,27 @@ class User extends Authenticatable
         'two_factor_recovery_codes' => 'encrypted:array',
         'two_factor_confirmed_at'   => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        // Umbenannt (im Verzeichnis oder von einem Admin): Vorgänge, in denen das Konto als
+        // Vorgesetzter oder Ersteller steht, ziehen mit. Am Modell vorbei, damit updated_at bleibt
+        // Renamed (in the directory or by an admin): cases that name the account as supervisor
+        // or creator follow. Bypassing the model so that updated_at stays
+        static::updated(function (User $user) {
+            if ($user->wasChanged('username')) {
+                foreach (['supervisor_username', 'created_by'] as $column) {
+                    DB::table('onboardings')->where($column, $user->getOriginal('username'))->update([$column => $user->username]);
+                }
+            }
+        });
+    }
+
+    /** Schlüssel der Anmeldebremse je Konto / Key of the sign-in throttle per account */
+    public static function signInThrottle(string $username): string
+    {
+        return 'sign-in:' . Directory::signInKey($username);
+    }
 
     /** Abteilungen (Rollen), denen das Konto angehört / Departments (roles) the account belongs to */
     public function roles(): BelongsToMany

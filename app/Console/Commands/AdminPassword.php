@@ -59,7 +59,7 @@ class AdminPassword extends Command
             $user->forceFill(['is_admin' => true, 'active' => true])->save();
             $this->info("Passwort für „{$name}“ neu gesetzt, Konto ist Administrator und aktiv.");
         }
-        RateLimiter::clear('sign-in:' . $name);
+        RateLimiter::clear(User::signInThrottle($name));
         RateLimiter::clear('2fa:' . $user->id);
 
         $disable2fa = (bool) $this->option('disable-2fa');

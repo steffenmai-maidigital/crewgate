@@ -1,5 +1,5 @@
 @extends('errors.layout')
-@section('symbol', '🚧')
+@section('symbol', 'tool')
 @section('code', '503')
 @section('reload', '30')
 @section('title', __('Gleich wieder da'))

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\CustomField;
+use App\Models\OnboardingValue;
 use App\Models\Role;
 use Illuminate\Http\Request;
 
@@ -12,12 +14,12 @@ class FieldController extends Controller
     public function index(Request $request)
     {
         $roles = Role::whereIn('id', $this->manageableRoleIds())->orderBy('sort_order')->get();
-        $role = $roles->firstWhere('id', (int) $request->query('role')) ?? $roles->first();
+        $role = $roles->firstWhere('id', $request->integer('role')) ?? $roles->first();
 
         return view('admin.fields', [
             'roles'  => $roles,
             'role'   => $role,
-            'fields' => $role?->fields ?? collect(),
+            'fields' => $role?->fields()->withCount('values')->get() ?? collect(),
         ]);
     }
 
@@ -26,7 +28,10 @@ class FieldController extends Controller
         $data = $this->validated($request);
         abort_unless(in_array((int) $data['role_id'], $this->manageableRoleIds(), true), 403, 'Felder dieser Rolle dürfen Sie nicht pflegen.');
 
-        CustomField::create($data);
+        $field = CustomField::create($data);
+        ActivityLog::write(ActivityLog::TYPE_SETTINGS, 'Feld "' . $field->label . '" angelegt', $this->user()['username'] ?? null, null, [
+            'Rolle' => $field->role?->name, 'Typ' => CustomField::TYPES[$field->type], 'Pflicht' => $field->required ? 'ja' : 'nein',
+        ]);
 
         return back()->with('ok', __('Feld angelegt.'));
     }
@@ -39,7 +44,15 @@ class FieldController extends Controller
         // Check the target too: do not move a field into a foreign role
         abort_unless(in_array((int) $data['role_id'], $this->manageableRoleIds(), true), 403, 'Felder dieser Rolle dürfen Sie nicht pflegen.');
 
-        $field->update($data);
+        $label = $field->label;
+        $field->fill($data);
+        $changes = $this->changes($field, [
+            'label' => 'Bezeichnung', 'label_en' => 'Bezeichnung (EN)', 'type' => 'Typ', 'options' => 'Optionen', 'regex' => 'Regulärer Ausdruck',
+            'regex_hint' => 'Hinweistext', 'required' => 'Pflicht', 'active' => 'Aktiv', 'sort_order' => 'Reihenfolge',
+            'fill_stage' => 'Ausfüllen bei', 'visible_to_all' => 'Für alle Abteilungen sichtbar', 'processes' => 'Prozesse',
+        ]);
+        $field->save();
+        $this->logChange('Feld "' . $label . '" (' . $field->role?->name . ')', $changes);
 
         return back()->with('ok', __('Feld gespeichert.'));
     }
@@ -48,6 +61,9 @@ class FieldController extends Controller
     {
         abort_unless(in_array($field->role_id, $this->manageableRoleIds(), true), 403, 'Felder dieser Rolle dürfen Sie nicht pflegen.');
 
+        ActivityLog::write(ActivityLog::TYPE_SETTINGS, 'Feld "' . $field->label . '" gelöscht', $this->user()['username'] ?? null, null, [
+            'Rolle' => $field->role?->name, 'Gelöschte Angaben in Vorgängen' => OnboardingValue::where('custom_field_id', $field->id)->count(),
+        ]);
         $field->delete();
 
         return back()->with('ok', __('Feld gelöscht.'));
@@ -93,7 +109,7 @@ class FieldController extends Controller
             'label_en' => $data['label_en'] ?? null,
             'type' => $data['type'],
             'options' => $options,
-            'regex' => $data['type'] === 'text' ? ($data['regex'] ?: null) : null,
+            'regex' => $data['type'] === 'text' ? (($data['regex'] ?? null) ?: null) : null,
             'regex_hint' => $data['regex_hint'] ?? null,
             'sort_order' => $data['sort_order'],
             'required' => $request->boolean('required'),

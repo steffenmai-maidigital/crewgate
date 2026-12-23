@@ -38,7 +38,7 @@ class OnboardingApiController extends Controller
      */
     public function store(Request $request, LdapService $ldap)
     {
-        if ($request->filled('process')) {
+        if (is_string($request->input('process')) && $request->filled('process')) {
             $request->merge(['process' => Process::currentKey((string) $request->input('process'))]);
         }
         $request->validate([
@@ -82,19 +82,13 @@ class OnboardingApiController extends Controller
         $data = Validator::make($request->except('fields') + ['fields' => $values], $rules, $messages, $attributes)->validate();
         $data['process'] = $process;
 
-        $supervisor = null;
-        try {
-            $supervisor = $ldap->findUser($data['supervisor_username']);
-        } catch (\Throwable) {
-            // AD nicht erreichbar: Vorgang trotzdem anlegen
-            // AD unreachable: create the case anyway
-        }
+        // Unbekannter Vorgesetzter oder Verzeichnis weg: Vorgang trotzdem anlegen
+        // Unknown supervisor or directory unreachable: create the case anyway
+        [$supervisor] = $ldap->supervisorFor($data['supervisor_username']);
 
         $onboarding = Onboarding::create([
-            ...collect($data)->only(['process', 'first_name', 'last_name', 'start_date', 'supervisor_username', 'supervisor_due_date', 'roles_due_date', 'notes'])->all(),
-            'supervisor_name'  => $supervisor['name'] ?? null,
-            'supervisor_email' => $supervisor['mail'] ?? null,
-            'department'       => $supervisor['department'] ?? null,
+            ...collect($data)->only(['process', 'first_name', 'last_name', 'start_date', 'supervisor_due_date', 'roles_due_date', 'notes'])->all(),
+            ...$supervisor,
             'created_by'       => 'API',
             'status'           => 'draft',
         ]);
@@ -126,6 +120,7 @@ class OnboardingApiController extends Controller
      */
     public function index(Request $request)
     {
+        $request->validate(['status' => ['nullable', 'string'], 'process' => ['nullable', 'string']]);
         $cases = Onboarding::with('steps.role')
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
             ->when($request->filled('process'), fn ($q) => $q->where('process', Process::currentKey((string) $request->string('process'))))

@@ -6,6 +6,7 @@ use App\Models\ActivityLog;
 use App\Models\Onboarding;
 use App\Models\Process;
 use App\Models\Role;
+use App\Services\WorkflowService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -50,15 +51,27 @@ class ProcessController extends Controller
         return back()->with('ok', __('Prozess angelegt.'));
     }
 
-    public function update(Request $request, Process $process)
+    public function update(Request $request, Process $process, WorkflowService $workflow)
     {
         $this->guard();
 
         $data = $this->validated($request);
         unset($data['key']); // der Schlüssel bleibt stabil (Feld-Zuordnungen!) / key stays stable (field mappings!)
 
-        $process->update($data);
-        ActivityLog::write(ActivityLog::TYPE_SETTINGS, 'Prozess "' . $process->name . '" geändert', $this->user()['username'] ?? null);
+        $name = $process->name;
+        $process->fill($data);
+        $changes = $this->changes($process, ['name' => 'Name', 'name_en' => 'Name (EN)', 'sort_order' => 'Reihenfolge', 'active' => 'Aktiv']);
+        $names = Role::pluck('name', 'id');
+        $list = fn ($ids) => collect($ids ?? [])->map(fn ($id) => $names[$id] ?? $id)->implode(', ') ?: 'alle';
+        [$old, $new] = [$list($process->getOriginal('role_ids')), $list($process->role_ids)];
+        if ($old !== $new) {
+            $changes['Beteiligte Abteilungen'] = $old . ' → ' . $new;
+        }
+        $process->save();
+        $this->logChange('Prozess "' . $name . '"', $changes);
+        // Fällt die letzte offene Quittierung weg, geht der Vorgang weiter an HR
+        // If the last open acknowledgement is dropped, the case moves on to HR
+        $workflow->settleAll($this->user()['username'] ?? null);
 
         return back()->with('ok', __('Prozess gespeichert.'));
     }
@@ -89,13 +102,20 @@ class ProcessController extends Controller
             'role_ids.*' => ['integer', 'exists:roles,id'],
         ]);
 
+        // Alle angehakt = keine Auswahl: Sonst wären später angelegte Abteilungen nicht dabei
+        // All ticked = no selection: otherwise departments added later would not be included
+        $roleIds = array_map('intval', $data['role_ids'] ?? []);
+        if (Role::workflow()->pluck('id')->diff($roleIds)->isEmpty()) {
+            $roleIds = [];
+        }
+
         return [
             'name' => $data['name'],
             'name_en' => $data['name_en'] ?? null,
             'sort_order' => $data['sort_order'],
             // leer = alle Workflow-Rollen beteiligt
             // empty = all workflow roles involved
-            'role_ids' => array_map('intval', $data['role_ids'] ?? []),
+            'role_ids' => $roleIds,
             'active' => $request->boolean('active', true),
         ];
     }

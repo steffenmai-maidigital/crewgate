@@ -3,12 +3,12 @@
      Settings: imprint (legal notice) and privacy policy (inside the settings form) --}}
 @php($R = \App\Support\LegalPages::class)
 <div class="panel legal-settings">
-    <h2 style="margin-top:0">{{ $number }} · ⚖️ {{ __('Impressum und Datenschutz') }}</h2>
+    <h2 id="legal">{{ $number }} · {{ __('Impressum und Datenschutz') }}</h2>
     <p class="hint">{{ __('Eingeschaltete Seiten sind ohne Anmeldung erreichbar und stehen auf der Anmeldeseite und unten auf jeder Seite.') }}</p>
     @foreach($R::TYPES as $type)
         @php($typeChoice = old($type . '_type', \App\Models\Setting::get($type . '_type', 'text')))
         <fieldset class="legal" data-type="{{ $type }}">
-            <legend id="{{ $type }}-legend">{{ $type === 'imprint' ? '⚖️' : '🔒' }} {{ $R::title($type) }}
+            <legend id="{{ $type }}-legend">{{ $R::title($type) }}
                 @if($R::enabled($type)) · <a href="{{ $R::url($type) }}" target="_blank" rel="noopener">{{ __('Ansehen') }}</a>@endif</legend>
             <label class="check"><input type="checkbox" name="{{ $type }}_enabled" value="1" @checked(old('_token') !== null ? old($type . '_enabled') : \App\Models\Setting::get($type . '_enabled', '0') === '1')>
                 <strong>{{ __(':seite anzeigen', ['seite' => $R::title($type)]) }}</strong></label>
@@ -22,7 +22,7 @@
                           placeholder="{{ $type === 'imprint' ? __('Name und Anschrift der Firma, vertreten durch …, Telefon, E-Mail, Registereintrag …') : __('Wer verantwortlich ist, welche Daten verarbeitet werden, wo sie liegen, wie lange, Rechte der Betroffenen …') }}">{{ old($type . '_text', $R::text($type)) }}</textarea>
                 <p class="hint">{{ __('Einfacher Text: Leerzeile = neuer Absatz, eine Zeile mit „# “ davor = Überschrift. Internet- und E-Mail-Adressen werden automatisch zu Links.') }}</p>
                 @if($type === 'privacy')
-                    <button type="button" class="small" id="privacy-template" data-template="{{ $R::privacyTemplate() }}">📝 {{ __('Vorlage einfügen') }}</button>
+                    <button type="button" class="secondary small" id="privacy-template" data-template="{{ $R::privacyTemplate() }}">{{ __('Vorlage einfügen') }}</button>
                     <p class="hint">{{ __('Die Vorlage beschreibt, was die Anwendung tatsächlich speichert. Angaben in [eckigen Klammern] ersetzen und den Text vor dem Einschalten vom Datenschutzbeauftragten prüfen lassen.') }}</p>
                 @endif
             </div>

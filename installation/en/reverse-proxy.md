@@ -30,7 +30,7 @@ explains what matters and shows the setup for the common proxies.
    Otherwise enter its address, e.g. `TRUSTED_PROXIES: "203.0.113.10"`.
 
 After every change to the Compose file run `docker compose up -d` (Synology:
-rebuild the project).
+recreate the project).
 
 ## Synology DSM
 
@@ -116,7 +116,6 @@ and add this to `docker-compose.yml` under `services:`:
 
 Also add `caddy-data:` under `volumes:`. Requirement: the name points to the
 server via DNS and ports 80 and 443 are reachable.
-
 
 ## Checking it
 

@@ -73,10 +73,14 @@ class BackupService
 
         $stamp = now()->format('Ymd_His');
         $target = "$dir/crewgate_backup_{$stamp}.zip";
+        // Zweimal in derselben Sekunde (Doppelklick): eigene Nummer / twice within the same second (double click): own number
+        for ($n = 2; is_file($target); $n++) {
+            $target = "$dir/crewgate_backup_{$stamp}-{$n}.zip";
+        }
 
         // SQLite konsistent sichern: VACUUM INTO statt Dateikopie
         // Back up SQLite consistently: VACUUM INTO instead of a file copy
-        $tmpDb = sys_get_temp_dir() . "/crewgate_{$stamp}.sqlite";
+        $tmpDb = sys_get_temp_dir() . '/crewgate_' . bin2hex(random_bytes(6)) . '.sqlite';
         DB::statement('VACUUM INTO ' . DB::getPdo()->quote($tmpDb));
 
         $zip = new \ZipArchive();
@@ -120,6 +124,11 @@ class BackupService
         $limit = CarbonImmutable::now()->subDays((int) config('backup.days', 14));
 
         foreach (File::files($this->basePath()) as $file) {
+            // nur die eigenen Sicherungen, keine fremden Dateien im Ordner
+            // only our own backups, no other files in the folder
+            if (! str_starts_with($file->getFilename(), 'crewgate_backup_')) {
+                continue;
+            }
             if (CarbonImmutable::createFromTimestamp($file->getMTime())->lessThan($limit)) {
                 File::delete($file->getPathname());
             }

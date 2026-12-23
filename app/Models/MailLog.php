@@ -22,6 +22,8 @@ class MailLog extends Model
 
     protected $fillable = [
         'recipient', 'subject', 'body', 'status', 'error',
-        'onboarding_id', 'onboarding_name',
+        'onboarding_id', 'case_number', 'onboarding_name', 'redacted_at',
     ];
+
+    protected $casts = ['redacted_at' => 'datetime'];
 }

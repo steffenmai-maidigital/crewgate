@@ -17,22 +17,27 @@ CrewGate runs in two containers built from the same image:
 
 - Docker 24 or newer with Docker Compose (`docker compose version` shows the version)
 - at least 1 GB of free RAM and 2 GB of disk space
-- internet access **only while building** the image (Composer downloads
-  Laravel and other packages). CrewGate does not need the internet at runtime.
-- for production: access to a domain controller (LDAP, preferably LDAPS)
+- internet access to `ghcr.io` for the image (about 260 MB) and its updates.
+  CrewGate does not need the internet at runtime.
+- for sign-in via a directory (optional): access to a domain controller (LDAP,
+  preferably LDAPS)
 - a mail server (SMTP) for notifications
 
-## 1. Get the files
+## 1. Get the Compose file
 
 ```bash
-git clone https://github.com/steffenmai-maidigital/crewgate.git
+mkdir -p crewgate/backups
 cd crewgate
-mkdir -p backups
+curl -fLO https://raw.githubusercontent.com/steffenmai-maidigital/crewgate/main/docker-compose.yml
 ```
 
-Without Git: choose **Code → Download ZIP** on GitHub, unpack it, change into
-the folder and create a folder called `backups` inside it. The nightly backups
-are stored there.
+You need no other files; the program is in the ready-made image. Without `curl`,
+open the [file on GitHub](https://github.com/steffenmai-maidigital/crewgate/blob/main/docker-compose.yml)
+and save it to the folder with **Download raw file**.
+
+- The nightly backups end up in `backups`.
+- The folder name becomes the project name, and the volumes with your data are
+  named after it. So do not rename the folder later.
 
 ## 2. Start it for a trial
 
@@ -42,11 +47,11 @@ mode**: without Active Directory, with
 sample data and fixed demo accounts. E-mails are not sent but written to the log.
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 docker compose logs -f app
 ```
 
-The first start builds the image and takes a few minutes. It is ready when the
+The first start downloads the image and takes one to two minutes. It is ready when the
 log shows `resuming normal operations` (leave the log with **Ctrl+C**). Then
 open <http://localhost:7101> or `http://<server-ip>:7101` in the browser.
 
@@ -118,7 +123,7 @@ other demo accounts are locked.
    - **Permissions:** groups for HR, administrators and auditors (values here
      take precedence over the Compose file)
    - **Retention & automatic deletion:** agree the period with data protection
-3. **Roles:** click "Read AD groups now", add the departments involved to the
+3. **Roles:** click "Import groups from the directory", add the departments involved to the
    workflow, set the order, a central e-mail address and, if needed, the
    English name per department.
 4. Create **fields** and **products** per department – or let the departments
@@ -149,20 +154,48 @@ reverse proxy should be reachable.
 
 ## Trying it without Compose
 
-For a quick look a single container is enough. All data is lost when it stops.
+For a quick look one command is enough. The demo is only reachable from your own
+machine; all data is lost when you stop it with **Ctrl+C**.
 
 ```bash
-docker build -t crewgate:dev .
-docker run --rm -p 7101:80 -e DEMO_MODE=true crewgate:dev
+docker run --rm -p 127.0.0.1:7101:80 -e DEMO_MODE=true ghcr.io/steffenmai-maidigital/crewgate:latest
 ```
+
+## Building it yourself
+
+Only needed if you change the program yourself.
+
+```bash
+git clone https://github.com/steffenmai-maidigital/crewgate.git
+cd crewgate
+mkdir -p backups
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+The build downloads PHP, Laravel and other packages from the internet; the first
+one takes 5 to 20 minutes depending on the machine. The image is then called
+`crewgate:local`.
+
+- **Offer the source code:** if you run a modified version for others, you must
+  offer them its source code (AGPL). Set `SOURCE_URL` in `docker-compose.yml` to
+  your own repo.
+- **Update:** commit your changes, run `git pull`, then run the same command with
+  `--build` again. Every new version also fetches the PHP packages afresh.
+- **Patches between two versions:** the weekly rebuild only covers the ready-made
+  image. For your own build, build once a month without the cache:
+
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.build.yml build --no-cache
+  docker compose -f docker-compose.yml -f docker-compose.build.yml up -d
+  ```
 
 ## Common problems
 
 | Problem | Solution |
 |---|---|
-| The build fails | Usually the internet connection dropped while downloading packages. Simply run `docker compose up -d --build` again. |
+| The image cannot be downloaded | Check that the machine can reach `ghcr.io` (firewall, proxy), then run `docker compose pull` again. |
 | The container does not start, the log says "Downgrade abgelehnt" | The database comes from a newer version than the image. See [operations.md](operations.md#going-back-to-an-older-version). |
 | "Server Error" in the browser | Set `APP_DEBUG: "true"` briefly, run `docker compose up -d`, read the error and make sure to set it back to `"false"`. |
 | Page without styling (text only) | `APP_URL` does not match the address in the browser, see [reverse-proxy.md](reverse-proxy.md). |
-| Login fails | With `LDAP_LOGGING: "true"` the LDAP messages appear in the log (`docker compose logs app`). Common causes: wrong base DN, service account locked, the domain controller's certificate is not trusted. |
+| Sign-in via the directory fails | Click "Test connection" under **Settings → Sign-in**; the exact message is under **Help → Latest errors**. Common causes: wrong base DN, service account locked, the domain controller's certificate is not trusted. |
 | "Too many failed attempts for this user name" | After 10 wrong passwords the name is locked for 30 minutes. Wait – or clear the cache: `docker exec crewgate php artisan cache:clear`. |

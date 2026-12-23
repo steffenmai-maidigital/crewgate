@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Models\CustomField;
 use App\Models\Onboarding;
+use App\Models\Role;
 use App\Models\Setting;
 use App\Services\MailService;
 use Illuminate\Console\Command;
@@ -31,7 +33,6 @@ class SendDueReminders extends Command
     public function handle(): int
     {
         $today = now()->startOfDay();
-        $link = MailService::portalUrl();
 
         // 1) Vorgesetzten-Erinnerung: Vorbereitung nicht abgesendet
         // 1) Supervisor reminder: preparation not submitted
@@ -51,8 +52,10 @@ class SendDueReminders extends Command
             // Summarise open tasks: missing mandatory details per department
             $stored = $o->values->pluck('value', 'custom_field_id');
             $lines = [];
-            foreach ($o->workflowRoles() as $role) {
+            // auch die Felder, die der Vorgesetzte für HR ausfüllt / including the fields the supervisor fills in for HR
+            foreach (collect([Role::intake()])->filter()->concat($o->workflowRoles()) as $role) {
                 $missing = $role->fields()->where('active', true)->where('required', true)
+                    ->when($role->is_intake, fn ($q) => $q->where('fill_stage', CustomField::STAGE_PREPARATION))
                     ->forProcess($o->process ?? \App\Models\Process::ONBOARDING)->get()
                     ->filter(fn ($f) => blank($stored[$f->id] ?? null))
                     ->map(fn ($f) => $f->bilingualLabel());
@@ -64,25 +67,19 @@ class SendDueReminders extends Command
                 ? 'Alle Pflichtangaben sind erfasst – es fehlt nur noch das Absenden. / All required details are filled in – only submission is missing.'
                 : implode("\n", array_map(fn ($l) => '  - ' . $l, $lines));
 
-            $subject = 'Erinnerung / Reminder: ' . $o->processLabel() . ' – ' . $o->fullName() . ' wartet auf Ihre Angaben';
+            $subject = 'Erinnerung / Reminder: ' . MailService::processForSubject($o) . ' – ' . $o->fullName() . ' wartet auf Ihre Angaben / is waiting for your input';
+            $extra = ['due_date' => $o->supervisor_due_date->format('d.m.Y'), 'tasks' => $openText];
+            $body = MailService::bilingualBody(
+                MailService::renderTemplate('mail_tpl_reminder_supervisor_de', MailService::REMINDER_SUPERVISOR_TEMPLATE_DE, $extra + MailService::caseVars($o)),
+                MailService::renderTemplate('mail_tpl_reminder_supervisor_en', MailService::REMINDER_SUPERVISOR_TEMPLATE_EN, $extra + MailService::caseVars($o, english: true)),
+            );
 
-            $vars = [
-                'supervisor' => $o->supervisor_name ?? $o->supervisor_username,
-                'name' => $o->fullName(),
-                'first_name' => $o->first_name,
-                'last_name' => $o->last_name,
-                'process' => $o->processLabel(),
-                'due_date' => $o->supervisor_due_date->format('d.m.Y'),
-                'tasks' => $openText,
-                'link' => $link,
-            ];
-            $body = MailService::renderTemplate('mail_tpl_reminder_supervisor_de', MailService::REMINDER_SUPERVISOR_TEMPLATE_DE, $vars)
-                . "\n\n----------------------------------------\n\n"
-                . MailService::renderTemplate('mail_tpl_reminder_supervisor_en', MailService::REMINDER_SUPERVISOR_TEMPLATE_EN, $vars);
-
-            MailService::sendText($o->supervisor_email, $subject, $body, $o);
-            $o->update(['supervisor_reminder_sent_at' => now()]);
-            $this->info('Vorgesetzten-Erinnerung: ' . $o->fullName());
+            // Nur eine versendete Erinnerung zählt; ist der Mailserver weg, folgt morgen ein neuer Versuch
+            // Only a sent reminder counts; if the mail server is down, a new attempt follows tomorrow
+            if (MailService::sendText($o->supervisor_email, $subject, $body, $o)) {
+                $o->update(['supervisor_reminder_sent_at' => now()]);
+                $this->info('Vorgesetzten-Erinnerung: ' . $o->fullName());
+            }
         }
 
         // 2) Abteilungs-Erinnerung (nur wenn eingeschaltet)
@@ -95,32 +92,28 @@ class SendDueReminders extends Command
                 ->get();
 
             foreach ($due as $o) {
+                $sent = $failed = 0;
                 foreach ($o->pendingRoles() as $role) {
                     if (! $role->central_email) {
                         continue;
                     }
 
-                    $subject = 'Erinnerung / Reminder: ' . $o->processLabel() . ' – ' . $o->fullName() . ' – Quittierung ausstehend für ' . $role->bilingualName();
+                    $subject = 'Erinnerung / Reminder: ' . MailService::processForSubject($o) . ' – ' . $o->fullName() . ' – Quittierung ausstehend für / acknowledgement pending for ' . $role->bilingualName();
+                    $extra = ['due_date' => $o->roles_due_date->format('d.m.Y'), 'data' => MailService::dataTextForRole($o, $role)];
+                    // englischer Teil mit dem englischen Rollennamen / English part with the English role name
+                    $body = MailService::bilingualBody(
+                        MailService::renderTemplate('mail_tpl_reminder_role_de', MailService::REMINDER_ROLE_TEMPLATE_DE, ['role' => $role->name] + $extra + MailService::caseVars($o)),
+                        MailService::renderTemplate('mail_tpl_reminder_role_en', MailService::REMINDER_ROLE_TEMPLATE_EN, ['role' => $role->englishName()] + $extra + MailService::caseVars($o, english: true)),
+                    );
 
-                    $vars = [
-                        'role' => $role->name,
-                        'name' => $o->fullName(),
-                        'first_name' => $o->first_name,
-                        'last_name' => $o->last_name,
-                        'process' => $o->processLabel(),
-                        'due_date' => $o->roles_due_date->format('d.m.Y'),
-                        'data' => MailService::dataTextForRole($o, $role),
-                        'link' => $link,
-                    ];
-                    $body = MailService::renderTemplate('mail_tpl_reminder_role_de', MailService::REMINDER_ROLE_TEMPLATE_DE, $vars)
-                        . "\n\n----------------------------------------\n\n"
-                        // englischer Teil mit dem englischen Rollennamen / English part with the English role name
-                        . MailService::renderTemplate('mail_tpl_reminder_role_en', MailService::REMINDER_ROLE_TEMPLATE_EN, ['role' => $role->englishName()] + $vars);
-
-                    MailService::sendText($role->central_email, $subject, $body, $o);
+                    MailService::sendText($role->central_email, $subject, $body, $o) ? $sent++ : $failed++;
                 }
-                $o->update(['roles_reminder_sent_at' => now()]);
-                $this->info('Abteilungs-Erinnerung: ' . $o->fullName());
+                // Ging keine einzige Mail raus, morgen erneut versuchen
+                // If not a single mail went out, try again tomorrow
+                if ($sent > 0 || $failed === 0) {
+                    $o->update(['roles_reminder_sent_at' => now()]);
+                    $this->info('Abteilungs-Erinnerung: ' . $o->fullName());
+                }
             }
         }
 

@@ -3,10 +3,102 @@
 Format angelehnt an „Keep a Changelog“. Versionsnummern im Schema
 **JJMMTTNN**: Datum plus laufende Nummer des Tages (26101701 = erste
 Version am 17.10.2026). Neue Einträge kommen unter „Unveröffentlicht“;
-`tools/release.sh` macht daraus die nächste Version. Ältere Stände
+bei der Veröffentlichung wird daraus die nächste Version. Ältere Stände
 tragen die Version 1.0 mit Build-Zeitstempel (JJMMTTHHMM).
 
 ## [Unveröffentlicht]
+
+## [26122301] — 2026-12-23
+
+**Vor dem Update lesen:**
+
+- **CrewGate kommt jetzt als fertiges Image.** Bisher hat jede Installation das Image selbst gebaut. Wer schon eine hat, steigt **einmal** um: eigene `docker-compose.yml` sichern, die neue Datei holen, eigene Werte übertragen, `docker compose pull && docker compose up -d`. Daten, Konten und Einstellungen bleiben, solange der Projektordner seinen Namen behält. Ein `APP_KEY` aus der alten Datei muss mit. Schritt für Schritt: `installation/betrieb.md`, „Umstieg von einer selbst gebauten Installation“. **`git pull` bricht ohne diese Schritte ab**, wenn die `docker-compose.yml` angepasst ist.
+- Wird ein Vorgang gelöscht, verschwinden seine persönlichen Angaben jetzt auch aus **Protokoll und Mail-Log**. Der erste nächtliche Lauf nach dem Update (02:00 Uhr) kürzt auch die Einträge zu Vorgängen, die eine ältere Version schon gelöscht hat. Das lässt sich **nicht rückgängig machen**. Wer diese Angaben noch braucht, exportiert das Protokoll vorher. Ist die automatische Löschung ausgeschaltet, bleibt alles, wie es ist.
+- **Abgebrochene Vorgänge**, deren Aufbewahrungsfrist schon abgelaufen ist, löscht derselbe Lauf. Bisher blieben sie entgegen der Dokumentation für immer stehen.
+- **Uhrzeiten** gelten ab dem Update in der Zeitzone `Europe/Berlin` (einstellbar mit `APP_TIMEZONE`), bisher waren sie in UTC. Alte Einträge bleiben, wie sie sind; das Protokoll hält den Wechsel fest.
+- **STARTTLS ist verbindlich:** Bietet der Mailserver keine Verschlüsselung an, versendet CrewGate nichts mehr. Dann in den Einstellungen „Keine“ wählen oder den Mailserver umstellen. Nach dem Update eine Testmail senden.
+
+### Neu
+
+- **Fertiges Image als Normalfall:** Für eine Installation genügt die Datei `docker-compose.yml`. Der erste Start lädt das Image (rund 260 MB) von `ghcr.io`, statt es minutenlang zu bauen. Updates kommen mit `docker compose pull && docker compose up -d`; die eigene Compose-Datei bleibt dabei unverändert.
+- **Jeden Montag aktuelle Patches:** GitHub baut das Image der neuesten Version wöchentlich neu, mit den Patches für PHP, Debian und die PHP-Pakete. Ein Update lohnt sich deshalb auch ohne neue Versionsnummer.
+- **Image prüfbar:** Am Image hängen Stückliste (SBOM) und Herkunftsnachweis. Wie man sie ansieht, steht in `SECURITY.md`.
+- **Selbst bauen** geht weiter, mit `docker-compose.build.yml`. Anleitung: `installation/docker.md`, „Selbst bauen“.
+- **Zustand auf einen Blick:** `docker ps` und die Oberfläche von DSM zeigen, ob die Anwendung antwortet (Zustandsprüfung in `docker-compose.yml`).
+- **Hash-Kette prüfen:** Knopf im Protokoll und Befehl `php artisan audit:verify` (Rückgabewert 1 bei einem Fehler). Die Prüfung unterscheidet unverändert, nach der Löschung gekürzt und verändert. Einträge, die in älteren Versionen gleichzeitig entstanden sind, zählt sie getrennt und nicht als verändert.
+- **Eigene Vorgänge in der Übersicht:** Vorgesetzte finden jeden Vorgang, für den sie eingetragen sind, auch aus anderen Abteilungen; wer Vorgänge anlegen darf, seine eigenen. Bisher zeigte die Übersicht nur Vorgänge der eigenen Abteilung, und eigene Vorgänge waren nach dem Anlegen nicht mehr zu finden.
+- **Hinweis, wenn keine E-Mail ankommt:** Nach dem Anlegen und Absenden nennt ein gelber Hinweis, wer keine E-Mail bekommen hat und warum (kein Konto, keine Adresse, Versand fehlgeschlagen). Bisher stand dort immer „wurde per E-Mail informiert“.
+- **Protokoll nennt Änderungen** an Rollen, Feldern, Produkten, Kategorien, Prozessen und Konten mit altem und neuem Wert. Änderungen an Rollen und Feldern fehlten bisher ganz.
+
+### Geändert
+
+- **Neue Oberfläche.** Eine gemeinsame Gestaltung für alle Seiten, hell und dunkel: Tintenblau statt Verläufe und Glasflächen, die Schrift Inter (liegt der App bei, kein Abruf aus dem Netz), gezeichnete Symbole statt Emojis, ein eigenes Zeichen für CrewGate. Eigene Farben und Logo gelten weiter; ob die Schrift darauf hell oder dunkel ist, richtet sich nach der Farbe.
+- **Farben in den Einstellungen:** Wer die Farbe von CrewGate stehen lässt, legt sie nicht mehr fest; spätere Änderungen kommen dann an. Haben Sie die Einstellungen schon einmal gespeichert, bleibt es bei der bisherigen Farbe `#14557b`. Für das neue Blau wählen Sie bei Header- und Akzentfarbe `#23438c`, beim Footer `#1c2530`.
+- **Übersicht beginnt mit der Arbeit:** Oben steht **Zu erledigen**, Überfälliges zuerst, mit dem Knopf für den nächsten Schritt. Darunter die offenen Vorgänge mit der Spalte **Liegt bei**: Wer ist gerade an der Reihe, und wie weit ist der Vorgang? Fristen stehen in der Zeile („heute fällig“, „2 Tage überfällig“). Abgeschlossene Vorgänge und die Erklärung des Ablaufs sind zugeklappt.
+- **Laufzettel am Vorgang:** alle Stationen mit Haken, Person und Zeitpunkt, die aktuelle hervorgehoben. Er ersetzt die Kreis-Grafik und die Tabelle „Quittierungen“. Die Aufgabe steht zuerst, erfasste Daten sind nach Abteilung geordnet, Abbrechen und Löschen stehen am Ende der Seite.
+- **E-Mails sind gestaltet:** Angaben als Tabelle, ein Knopf zum Portal, lesbar am Telefon. Der reine Text geht weiter mit und steht unverändert im Mail-Log. Eigene Vorlagen gelten weiter.
+- **Audit-Bericht als PDF** neu gesetzt: größere Schrift, eine Zeile je Quittierung, Firmenname, Erstellungszeit und Seitenzahl auf jeder Seite. Der Inhalt ist derselbe.
+- **Protokoll:** Der Audit-Bericht ist der Hauptknopf, Hash-Kette und CSV stehen daneben. Zeitpunkt und Ereignis kommen zuerst.
+- **Einstellungen** mit Sprungliste und einem Knopf **Speichern**, der beim Blättern sichtbar bleibt. Testmail, Verzeichnis-Test und Sicherung stehen gesammelt unter „Testen und sichern“.
+- `docker-compose.yml` lädt `ghcr.io/steffenmai-maidigital/crewgate:latest`; `build: .` ist entfallen. Wer Updates selbst bestimmen will, trägt bei beiden Diensten eine Versionsnummer ein.
+- **Zurück zu einer älteren Version:** Statt eines selbst gebauten Images trägt man die alte Nummer ein, Docker lädt sie von `ghcr.io`. Die Datenbank von vor dem Update gehört weiter dazu.
+- **Alles oder nichts:** Ist in den Einstellungen oder bei einer Rolle eine Gruppe mehrdeutig, wird nichts gespeichert; die Eingaben bleiben im Formular, die Meldung steht am Feld.
+- **Tabellen am Telefon** kompakter: Beschriftung links, Wert rechts, Knöpfe über die volle Breite. Die Kopfzeile braucht nur noch eine Zeile; die Menüpunkte stehen unter **Menü**.
+- Rückfragen beim Löschen von Rollen und Feldern nennen, wie viele Angaben und Quittierungen mit verschwinden.
+- `/login` führt Angemeldete zur Übersicht; nach der Anmeldung geht es zur aufgerufenen Seite weiter.
+- „Abteilung (aus AD)“ heißt „Abteilung“. Die Anmeldeseite im Demo-Modus nennt auch `karl.chef`.
+
+### Behoben
+
+- **Audit-Mail am Telefon** war 980 Bildpunkte breit und nur mit seitlichem Schieben lesbar.
+- Im PDF brachen lange Prozessnamen mitten im Wort um („Stammdatenände-rung“ ohne Trennstrich).
+- Der Zeitplan-Container stoppt sauber. Bisher wartete Docker 10 Sekunden und beendete ihn dann hart, auch mitten in einer Sicherung.
+- **Zwischenspeichern** ging im Browser nur, wenn alle Pflichtfelder ausgefüllt waren. Außerdem blieben geleerte Felder und entfernte Haken gespeichert.
+- **Vorgesetzter mit Namen statt Benutzername** („Petra Beispiel“) bekam die E-Mail, durfte den Vorgang aber nicht pflegen. Der Name wird jetzt zum Benutzernamen aufgelöst. Ein bloßer Namensteil zählt nicht mehr: Bisher ging die E-Mail an den ersten Treffer.
+- **Audit-Bericht als PDF** brach ab etwa 800 Protokolleinträgen mit „Speicher erschöpft“ ab, auch der monatliche Versand. Er entsteht jetzt Zeile für Zeile; 50.000 Einträge brauchen unter 100 MB. Dazu Seitenzahlen.
+- **Hängende Vorgänge:** Fiel die letzte offene Quittierung weg, weil ihre Rolle gelöscht oder aus dem Workflow genommen wurde, blieb der Vorgang für immer „in Bearbeitung“. Er geht jetzt weiter zum HR-Abschluss, auch schon hängende beim Update.
+- **Hash-Kette:** Gleichzeitige Zugriffe (etwa zwei Anmeldungen in derselben Sekunde) gaben zwei Einträgen denselben Vorgänger. Lesen und Schreiben gehören jetzt zu einer Transaktion.
+- **CSV-Import:** Umlaute aus Excel (Windows-1252), zweistellige Jahreszahlen, Tage wie der 31.02. und mehrzeilige Notizen wurden falsch gelesen. Ein Doppelklick legte zwei Vorgänge an. Schritt 3 fragt jetzt auch die Angaben zur Stelle ab, die das Formular verlangt; bisher fehlten sie in importierten Vorgängen und ließen sich nicht nachtragen.
+- **CSV-Export des Protokolls:** Ein Anführungszeichen nach einem Backslash verschob die Spalten.
+- Der Eintrag „Vorgang abgesendet“ nannte den Ersteller statt der Person, die abgesendet hat.
+- **Erinnerungen:** War der Mailserver um 07:00 Uhr nicht erreichbar, galt die Erinnerung trotzdem als versendet. Jetzt folgt am nächsten Tag ein neuer Versuch.
+- Verschlüsselung „Keine“ versuchte trotzdem STARTTLS; ein Mailserver, der nicht antwortet, hielt jede Seite bis zu einer Minute je E-Mail auf (jetzt 10 Sekunden).
+- **E-Mails:** Der englische Teil nannte den Prozess auf Deutsch. Die Vorlage für Vorgesetzte spricht nicht mehr vom Windows-Konto.
+- **Rollennamen:** Der nächtliche Abgleich setzte eigene Rollennamen auf den Namen der Gruppe zurück.
+- **Prozesse:** Einmal gespeichert, galt „alle Abteilungen“ als feste Liste; später angelegte Abteilungen waren nicht dabei.
+- Verzeichniskonten mit Umlaut oder Leerzeichen im Namen ließen sich nicht sperren. Wird ein Benutzername geändert, behält die Person ihre Vorgänge.
+- Ein gewähltes, inzwischen deaktiviertes Produkt ging beim nächsten Speichern verloren; gelöschte Produkte standen als „[5]“ im Vorgang.
+- API: Listen statt Text ergaben Fehler 500 statt 422; `"no"` bei einer Checkbox galt als ja.
+- Formulare in Einstellungen, Rollen, Feldern, Prozessen, Produkten und Benutzern behalten nach einem Eingabefehler die Eingaben, auch entfernte Haken. Doppelklick schickt ein Formular nur einmal ab.
+- Die Sprache richtet sich nach der Rangfolge im Browser, nicht nach dem ersten „de“.
+- Übersicht und Vorgang: Über dem Stichtag steht „Datum“ statt „Eintritt“, auch Austritte und Stellenwechsel haben einen.
+- Darstellung: Lange Namen schieben keine Spalten mehr aus dem Bild. Auf dem Tablet bleiben die Knöpfe breiter Tabellen sichtbar. Mit auf 200 % vergrößerter Schrift ist am Telefon jede Seite ohne seitliches Schieben lesbar.
+
+### Sicherheit
+
+- **Aktuelle PHP-Pakete:** Für Laravel und weitere PHP-Pakete im Image vom 20.11.2026 sind inzwischen Schwachstellen bekannt. Diese Version enthält die aktuellen Fassungen (Laravel ab 13.49). Auch beim Selbstbauen kommen die Pakete jetzt mit jeder neuen Version frisch; bisher konnten sie bei einem Update aus dem Zwischenspeicher von Docker stammen.
+- **Keine persönlichen Angaben im Fehlerprotokoll:** Bei Datenbankfehlern standen die Werte der Abfrage im Protokoll und unter **Hilfe → Letzte Fehler**, zum Beispiel Namen und Passwort-Hashes. Beides ist behoben; auch ältere Einträge erscheinen dort ohne diese Werte. Wer Protokolle weitergibt, die vor dem Update entstanden sind, prüft sie vorher.
+- **Rechte aus Verzeichnisgruppen:** Ist eine Gruppe mit vollständigem DN eingetragen, zählt nur noch genau dieser DN, nicht mehr eine andere Gruppe mit passendem Namen.
+- **Container mit weniger Rechten:** Die Container behalten nur die Rechte, die der Start braucht (`cap_drop`, `no-new-privileges` in `docker-compose.yml`). Datenbank, Schlüssel und auch ältere Sicherungen sind auf dem Host nicht mehr für alle lesbar.
+- **Löschen umfasst Protokoll und Mail-Log:** Name, Feldwerte, Empfänger, Betreff und Text verschwinden mit dem Vorgang. Es bleiben Zeitpunkt, handelnder Benutzer, Aktion und Vorgangsnummer sowie ein eigener Eintrag über die Kürzung. Die Hash-Kette bleibt prüfbar: Neue Einträge binden Name und Einzelheiten nur über einen Hash mit zufälligem Salt ein, vorhandene Hashes ändern sich nicht. Sicherungen enthalten die Angaben weiter, bis sie gelöscht werden. Migration `redactable_logs`.
+- **Anmeldung mit Verzeichniskonto gilt höchstens 10 Stunden.** Bisher lief eine offene Sitzung weiter, auch wenn das Konto im Verzeichnis längst gesperrt war. Absenden und Speichern gehen eine Stunde länger, damit nichts verloren geht. Eigene Konten der Anwendung sind nicht betroffen.
+- **Anmeldebremse gilt je Konto:** Verschiedene Schreibweisen eines Verzeichniskontos (`FIRMA\name`, `name@firma.de`) zählen jetzt auf dieselbe Sperre.
+- Die Anmeldung braucht für unbekannte Namen dieselbe Zeit wie für vorhandene.
+- **Passwort des Mailservers** liegt verschlüsselt in der Datenbank, wie das des Servicekontos (Migration `cancelled_date_and_smtp_password`). Nach einem Eingabefehler landen Zugangsdaten nicht mehr in der Sitzungsdatei.
+- Ein eingerichteter zweiter Faktor lässt sich nicht mehr über eine zweite, vorher geöffnete Sitzung ersetzen.
+- Das bisherige Passwort auf **Mein Konto** ist gebremst: nach 5 Fehlversuchen 5 Minuten Pause.
+- Unter `/uploads/` führt der Webserver auch dann nichts aus, wenn an die Adresse ein weiterer Pfad angehängt ist.
+
+### Dokumentation
+
+- **Installation, Update, Rückweg und Umstieg neu beschrieben** (`installation/`, deutsch und englisch), für Docker, Synology und QNAP. Berichtigt: Ein Neubau holte entgegen der Anleitung nicht immer aktuelle PHP-Pakete.
+- README berichtigt: Die Abteilungen bekommen ihre Aufgaben **gleichzeitig**, nicht der Reihe nach. `DEMO_MODE` ist ab Werk `false`. Vorgesetzte sehen die Vorgänge, in denen sie eingetragen sind, und eigene Konten bekommen ihre Rollen im Menü **Benutzer**.
+- Anleitungen: Der Schalter `LDAP_LOGGING` hatte keine Wirkung und ist aus den Texten entfernt. Bei Problemen mit dem Verzeichnis helfen „Verbindung testen“ und **Hilfe → Letzte Fehler**. Der Befehl für das Laravel-Protokoll nannte eine Datei, die es nicht gibt.
+- README: neuer Anfang mit Bild und einem Befehl zum Ausprobieren, dazu, wofür CrewGate nicht gedacht ist. Fremde Bestandteile stehen in `THIRD-PARTY-NOTICES.md`.
+- `SECURITY.md`: unterstützte Version, wöchentlicher Neubau, Prüfung des Images. **Rat: Protokolle aus der Zeit vor 26112001 einmal löschen**, sie können Teile von Verzeichnis-Passwörtern enthalten: `docker exec crewgate sh -c 'rm -f storage/logs/laravel*.log'`.
+- `CONTRIBUTING.md`: Fehler, Ideen und Fragen jederzeit als Issue (neue Vorlage für Fragen), Code von eingeladenen Mitwirkenden, dazu die Prüfungen auf GitHub.
+- Administratorhandbuch und Sicherheitsarchitektur: was beim Löschen bleibt und was verschwindet, Sicherungen, Zeitzone, Prüfung der Hash-Kette samt Rechenweg, STARTTLS. Berichtigt: Der Demo-Modus ist im Auslieferungszustand aus.
+- Architektur: Verzeichnis ohne LdapRecord, Aufbau des Berichts, Löschen und Kürzen.
 
 ## [26112001] — 2026-11-20
 

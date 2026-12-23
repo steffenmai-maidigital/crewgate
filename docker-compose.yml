@@ -8,19 +8,17 @@
 # environment variables and can be maintained directly in the DSM interface.
 services:
   app:
-    # Jeder Bau erzeugt crewgate:latest; eine veröffentlichte Version bekommt zusätzlich
-    # die Versionsnummer (JJMMTTNN) als Tag an. ZURÜCK zu einer alten Version:
-    # bei beiden Diensten „build: .“ auskommentieren und bei „image:“ die
-    # alte Nummer eintragen, z. B. crewgate:26101701.
-    # Every build produces crewgate:latest; a published version additionally gets
-    # adds the version number (YYMMDDNN) as a tag. BACK to an old version:
-    # comment out "build: ." in both services and enter the old number
-    # under "image:", e.g. crewgate:26101701.
-    # Fertiges Abbild statt selbst bauen (sobald das Repo öffentlich ist):
-    # Ready-made image instead of building it yourself (once the repo is public):
-    # image: ghcr.io/steffenmai-maidigital/crewgate:latest
-    image: crewgate:latest
-    build: .
+    # Fertiges Image von GitHub (Intel/AMD und ARM), jeden Montag mit aktuellen Patches neu gebaut.
+    # Update:  docker compose pull && docker compose up -d
+    # „latest“ ist die neueste Version. ZURÜCK zu einer alten Version: bei beiden Diensten statt
+    # „latest“ die Versionsnummer (JJMMTTNN) eintragen, z. B. :26112001.
+    # Selbst bauen statt laden: docker-compose.build.yml
+    # Ready-made image from GitHub (Intel/AMD and ARM), rebuilt every Monday with current patches.
+    # Update:  docker compose pull && docker compose up -d
+    # "latest" is the newest version. BACK to an old version: enter the version number
+    # (YYMMDDNN) instead of "latest" for both services, e.g. :26112001.
+    # Build it yourself instead: docker-compose.build.yml
+    image: ghcr.io/steffenmai-maidigital/crewgate:latest
     container_name: crewgate
     ports:
       - "7101:80"
@@ -43,6 +41,9 @@ services:
       # Reverse proxies whose details (real IP, HTTPS) are trusted.
       # Default: internal networks only. "*" = trust all (not recommended).
       TRUSTED_PROXIES: "127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,::1,fc00::/7"
+      # Zeitzone für Uhrzeiten und nächtliche Aufgaben
+      # Time zone for times and nightly tasks
+      APP_TIMEZONE: "Europe/Berlin"
       DB_DATABASE: "/data/database.sqlite"
       # Nächtliche Sicherung (02:30 Uhr) nach ./backups, Aufbewahrung in Tagen
       # Nightly backup (02:30) to ./backups, retention in days
@@ -80,13 +81,25 @@ services:
       - app-storage:/var/www/html/storage
       - app-uploads:/var/www/html/public/uploads
       - ./backups:/backups
+    # Zustand für „docker ps“ und die DSM-Oberfläche: antwortet die Anwendung?
+    # Health for "docker ps" and the DSM interface: does the application respond?
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost/up"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 3m
+    # Nur die Rechte, die der Start braucht; kein Prozess kann sich weitere verschaffen
+    # Only the rights the start needs; no process can gain further ones
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, NET_BIND_SERVICE, KILL]
     restart: unless-stopped
 
   # Führt den Laravel-Zeitplan aus (u. a. tägliches Löschen nach 6 Monaten)
   # Runs the Laravel schedule (incl. daily deletion after 6 months)
   scheduler:
-    image: crewgate:latest
-    build: .
+    image: ghcr.io/steffenmai-maidigital/crewgate:latest
     container_name: crewgate-scheduler
     command: php artisan schedule:work
     environment:
@@ -99,6 +112,15 @@ services:
       - ./backups:/backups
     depends_on:
       - app
+    # Nur die Rechte, die der Start braucht; kein Prozess kann sich weitere verschaffen
+    # Only the rights the start needs; no process can gain further ones
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, NET_BIND_SERVICE, KILL]
+    # Das Image gibt das Stoppsignal von Apache vor; der Zeitplan versteht nur SIGTERM
+    # The image specifies Apache's stop signal; the schedule only understands SIGTERM
+    init: true
+    stop_signal: SIGTERM
     restart: unless-stopped
 
 volumes:

@@ -22,21 +22,82 @@ folder that many people can read. The database and backups contain personnel dat
 
 ## Update
 
-**Docker:**
-
 ```bash
 cd crewgate
-git pull                     # or copy the new files over the folder
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 docker compose logs -f app
 ```
 
-**Synology Container Manager:** save your own `docker-compose.yml` → stop the
-project → extract the new files over the old ones → copy `docker-compose.yml`
-back → **Action → Clean and rebuild**.
+`pull` downloads the newest image, `up -d` restarts both containers with it. Your
+own `docker-compose.yml` stays as it is. On a Synology you can also use Container
+Manager: [synology.md](synology.md#update).
 
-Before updating, check `CHANGELOG.md` under **Geändert** (changed) for
-anything you need to do (e.g. a new folder or a new setting).
+Before updating, check the [CHANGELOG](../../CHANGELOG.md) (in German) under
+**Geändert** (changed) for anything you need to do, e.g. a new setting.
+
+**When there is something new:** GitHub builds the image for every new version and
+also every Monday. The Monday rebuild does not change the program; it brings the
+current patches for PHP, Debian and the PHP packages. So an update is worthwhile
+even without a new version number, ideally once a month. The build number under
+**Help** shows when the running image was built.
+
+### Switching from a self-built installation
+
+Up to version 26112001 every installation built the image itself. Since then
+`docker-compose.yml` downloads the ready-made image. You switch once, and it takes a
+few minutes. **Data, accounts and settings are kept:** they are in the volumes
+`crewgate_app-data` and so on, which are named after the project folder. So stay in the
+same folder.
+
+1. **Create a backup** as described under [Backups](#backups).
+2. **Keep your own Compose file:**
+
+   ```bash
+   cd crewgate
+   cp docker-compose.yml docker-compose.old.yml
+   ```
+
+3. **Get the new file.** It overwrites the current one:
+
+   ```bash
+   curl -fLo docker-compose.yml https://raw.githubusercontent.com/steffenmai-maidigital/crewgate/main/docker-compose.yml
+   ```
+
+   If you installed with `git clone`, use these commands instead. Without the first
+   one `git pull` stops because the file has been changed:
+
+   ```bash
+   git checkout docker-compose.yml
+   git pull
+   ```
+
+4. **Transfer your values.** `diff docker-compose.old.yml docker-compose.yml` shows
+   the differences. Usually these are the port, `APP_URL`, `TRUSTED_PROXIES` and
+   the `LDAP_…` lines. If the old file contains an `APP_KEY`, it must come along:
+   without it the service account password and two-factor secrets can no longer be read.
+   Do **not** transfer `image: crewgate:latest` and `build: .`.
+5. **Start:**
+
+   ```bash
+   docker compose pull
+   docker compose up -d
+   ```
+
+   Docker replaces the two containers and keeps using the existing volumes.
+6. **Check:** sign in and look at the version under **Help**. If CrewGate asks for a
+   new initial password and is empty, the project has a different name than before:
+   [empty installation after switching](#empty-installation-after-switching).
+7. **Tidy up** once everything works: `docker image rm crewgate:latest` deletes the image
+   you built. `docker-compose.old.yml` may contain passwords, so delete it as well.
+   Only `docker-compose.yml` and `backups` are still needed in the project folder.
+
+**In Synology Container Manager:** stop the project, rename the old
+`docker-compose.yml` in File Station, upload the new one and transfer your values.
+Then **Action → Clean** and **Action → Build**. The project name stays the same.
+
+If you want to keep building it yourself, e.g. because of your own changes:
+[docker.md](docker.md#building-it-yourself).
 
 ### What happens on start
 
@@ -50,37 +111,53 @@ On every start the app container runs `php artisan app:upgrade`:
 | Conversions | Version-specific data changes run exactly once. |
 | Record | Version, build and time are then shown under **Help** and in the audit log. |
 
+### Notes on individual updates
+
+| From version | What to do |
+|---|---|
+| after 26112001 | **Ready-made image instead of your own build:** [switch](#switching-from-a-self-built-installation) once. |
+| after 26112001 | **Retention:** if automatic deletion is switched on, the first nightly run also removes personal details of deleted cases from the audit log and the mail log, and deletes cancelled cases whose period has expired. This cannot be undone. If you still need the details, export the audit log first. |
+| after 26112001 | **Check outgoing mail:** STARTTLS is now mandatory. Send a test mail under **Settings** after the update. Times are now in `Europe/Berlin` instead of UTC; change this with `APP_TIMEZONE`. |
+| after 26101802 | All users sign in again once. If the database ran in demo mode before, the demo accounts get new passwords; the one for the administrator is in the container log. **Delete old logs:** they may contain parts of directory passwords. Command under [Troubleshooting](#troubleshooting). |
+
 ### Versions
 
-Version numbers follow the scheme **YYMMDDNN**: date plus a running number for
-that day (`26101701` = first version on 17 Oct 2026). Every build is called
-`crewgate:latest`; released versions also carry their number. To list the
-images:
+Version numbers follow the scheme **YYMMDDNN**: date plus a running number for that
+day (`26112001` = first version on 20 Nov 2026). On ghcr.io every image is available
+under its number; `latest` is always the newest version.
+
+To decide yourself when a new version arrives, enter the number instead of `latest`
+for **both** services, e.g. `ghcr.io/steffenmai-maidigital/crewgate:26112001`. The Monday
+patches are only available for the newest version, under `latest` and under its number.
+
+To list the images on your machine:
 
 ```bash
-docker image ls crewgate
+docker image ls ghcr.io/steffenmai-maidigital/crewgate
 ```
 
 ### Going back to an older version
 
-Because CrewGate refuses downgrades, going back also needs the database from
-before:
+Because CrewGate refuses downgrades, going back also needs the database from before
+the update.
 
 1. Stop the containers: `docker compose down`
-2. Find and restore the backup taken before the update:
+2. Find and restore the backup taken before the update. Its name contains the old
+   version and the time, e.g. `backup_v26112001_…`:
 
    ```bash
-   docker run --rm -v crewgate_app-data:/data alpine ls -1 /data/backups
+   docker run --rm -v crewgate_app-data:/data alpine ls -1t /data/backups
    docker run --rm -v crewgate_app-data:/data alpine sh -c \
      'cp /data/backups/FILE.sqlite /data/database.sqlite && rm -f /data/database.sqlite-wal /data/database.sqlite-shm'
    ```
 
-3. In `docker-compose.yml` comment out `build: .` for **both** services
-   (`# build: .`) and set the old number under `image:`, e.g.
-   `image: crewgate:26101701`.
-4. `docker compose up -d`
+3. In `docker-compose.yml` enter the old number instead of `latest` for **both**
+   services, e.g. `image: ghcr.io/steffenmai-maidigital/crewgate:26112001`.
+4. `docker compose up -d`. If the old image is not on your machine, Docker downloads
+   it from ghcr.io.
 
-So do not delete old images too early (`docker image prune -a` removes them).
+Anything entered since the update is gone afterwards. Older versions no longer get
+patches; going back is only a temporary solution.
 
 ## Backups
 
@@ -109,7 +186,7 @@ as well.
 To check a backup:
 
 ```bash
-cd backups && sha256sum -c FILE.zip.sha256
+cd backups && sudo sha256sum -c FILE.zip.sha256
 ```
 
 ## Restore
@@ -121,7 +198,7 @@ Replace `FILE.zip` with the name of the backup (for manual backups:
 cd crewgate
 docker compose stop
 
-docker run --rm -v crewgate_app-data:/data -v crewgate_app-uploads:/uploads \
+sudo docker run --rm -v crewgate_app-data:/data -v crewgate_app-uploads:/uploads \
   -v "$PWD/backups:/backups:ro" alpine sh -c "
   set -e; mkdir /tmp/r && cd /tmp/r && unzip -q /backups/FILE.zip
   rm -f /data/database.sqlite /data/database.sqlite-wal /data/database.sqlite-shm
@@ -150,18 +227,22 @@ the settings.
 A test system is a second, separate instance for trying out updates and
 for training:
 
-1. Copy the project folder, e.g. to `crewgate-test`.
-2. In its `docker-compose.yml` change: `container_name` to `crewgate-test` and
-   `crewgate-test-scheduler`, `image` to `crewgate:test`, the port to
-   `"7102:80"`, `TEST_MODE: "true"` and `APP_URL` accordingly.
-3. Point outgoing mail to a test address under **Settings** so that no real
+1. Create a folder `crewgate-test` with an empty folder `backups` and copy
+   `docker-compose.yml` into it. The different folder name gives it its own volumes.
+2. In the copy change: `container_name` to `crewgate-test` and
+   `crewgate-test-scheduler`, the port to `"7102:80"`, `TEST_MODE: "true"` and
+   `APP_URL` accordingly.
+3. Run `docker compose up -d` in the `crewgate-test` folder (Synology: a separate
+   project `crewgate-test`).
+4. Point outgoing mail to a test address under **Settings** so that no real
    department receives messages.
-4. Run `docker compose up -d --build` in the `crewgate-test` folder (Synology:
-   a separate project `crewgate-test`).
 
 The test system shows a red **TESTSYSTEM** banner at the top; all exports are
 marked too. To test with real data, restore a production backup as described
 above – but change the outgoing mail settings first.
+
+Tip: enter a fixed version number in production and `latest` in the test system.
+Every new version then runs in the test system first.
 
 ## Emergencies
 
@@ -187,8 +268,8 @@ signing in. Every call is recorded in the audit log.
 
 For directory accounts: the administrators group is set under **Settings**,
 otherwise in `AD_GROUP_ADMIN`. Check that the account is a **direct** member of that group
-(enter the full DN, e.g. `CN=CrewGate-Admins,OU=Groups,DC=example,DC=local`). `LDAP_LOGGING: "true"` shows the LDAP messages in the
-log (`docker compose logs -f app`).
+(enter the full DN, e.g. `CN=CrewGate-Admins,OU=Groups,DC=example,DC=local`). Directory messages are in the
+Laravel log (see [Troubleshooting](#troubleshooting)).
 
 ### A user name is locked
 
@@ -206,9 +287,39 @@ See [reverse-proxy.md](reverse-proxy.md#common-mistakes).
 ### Troubleshooting
 
 - Container log: `docker compose logs -f app` (Synology: **Project → Log**)
-- Laravel log: `docker exec crewgate tail -n 100 storage/logs/laravel.log`
+- Laravel log: `docker exec crewgate sh -c 'tail -n 100 storage/logs/laravel-*.log'`
+  (one file per day, kept for 30 days)
 - For a detailed error in the browser set `APP_DEBUG: "true"` briefly, restart
   and make **sure** to set it back to `"false"`.
+- Delete old logs:
+
+  ```bash
+  docker exec crewgate sh -c 'rm -f storage/logs/laravel*.log'
+  ```
+
+  This is advisable once after updating from 26101802 or older. Until then the
+  beginning of a directory password could end up in the log if the directory was not
+  reachable during a sign-in. Delete copies of the volume `crewgate_app-storage` as well.
+
+### Empty installation after switching
+
+Your data is not gone; CrewGate is just using different volumes. The project name
+comes from the folder name, which used to be a different one, e.g. `crewgate-main`.
+To see the old name:
+
+```bash
+docker volume ls | grep app-data
+```
+
+Start again with the part before `_app-data` as the project name:
+
+```bash
+docker compose down
+docker compose -p crewgate-main up -d
+```
+
+To make this permanent, add the line `name: crewgate-main` before `services:` in
+`docker-compose.yml`. After that `docker compose up -d` is enough again.
 
 ### Resetting everything
 
@@ -237,4 +348,5 @@ Each prefixed with `docker exec crewgate`:
 | `php artisan onboarding:purge` | apply the retention period now |
 | `php artisan reminders:send` | send reminders now |
 | `php artisan audit:report` | send the audit report now |
+| `php artisan audit:verify` | check the hash chain of the log, exit code 1 on error |
 | `php artisan demo:seed --fresh` | rebuild demo data (demo mode **only**!) |

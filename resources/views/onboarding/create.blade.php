@@ -1,12 +1,16 @@
 @extends('layout')
 @section('title', __('Neuen Vorgang anlegen'))
 @section('content')
-    <h1>{{ __('Neuen Vorgang anlegen') }}</h1>
-    <div class="panel">
-        <form method="post" action="{{ route('onboardings.store') }}">
-            @csrf
-            <div class="row">
-                <div style="max-width:260px">
+    <div class="page-head">
+        <h1>{{ __('Neuen Vorgang anlegen') }}</h1>
+        <a class="btn secondary" href="{{ route('onboardings.import') }}"><x-icon name="upload" />{{ __('Mehrere per CSV anlegen') }}</a>
+    </div>
+    <form class="panel" method="post" action="{{ route('onboardings.store') }}">
+        @csrf
+        <fieldset class="form-section">
+            <legend>{{ __('Person und Anlass') }}</legend>
+            <div class="fields">
+                <div class="field wide">
                     <label for="process">{{ __('Prozess') }}</label>
                     <select id="process" name="process">
                         @foreach($processes as $p)
@@ -14,71 +18,85 @@
                         @endforeach
                     </select>
                 </div>
-            </div>
-            <div class="row">
-                <div>
+                <div class="field">
                     <label for="first_name">{{ __('Vorname') }}</label>
-                    <input type="text" id="first_name" name="first_name" value="{{ old('first_name') }}" required>
+                    <input type="text" id="first_name" name="first_name" @error('first_name') aria-invalid="true" aria-describedby="first_name-error" @enderror value="{{ old('first_name') }}" required autocomplete="off">@include('partials.field-error', ['name' => 'first_name', 'id' => 'first_name'])
                 </div>
-                <div>
+                <div class="field">
                     <label for="last_name">{{ __('Nachname') }}</label>
-                    <input type="text" id="last_name" name="last_name" value="{{ old('last_name') }}" required>
+                    <input type="text" id="last_name" name="last_name" @error('last_name') aria-invalid="true" aria-describedby="last_name-error" @enderror value="{{ old('last_name') }}" required autocomplete="off">@include('partials.field-error', ['name' => 'last_name', 'id' => 'last_name'])
                 </div>
-                <div>
+                <div class="field">
                     <label for="start_date" data-datelabel data-onboarding="{{ __('Eintrittsdatum') }}" data-job-change="{{ __('Wechseldatum') }}" data-exit="{{ __('Austrittsdatum') }}" data-master-data-change="{{ __('Gültig ab') }}" data-default="{{ __('Datum') }}">{{ __('Eintrittsdatum') }}</label>
-                    <input type="date" id="start_date" name="start_date" value="{{ old('start_date') }}">
+                    <input type="date" id="start_date" name="start_date" @error('start_date') aria-invalid="true" aria-describedby="start_date-error" @enderror value="{{ old('start_date') }}">@include('partials.field-error', ['name' => 'start_date', 'id' => 'start_date'])
                 </div>
             </div>
+        </fieldset>
 
-            <label for="supervisor_username">{{ __('Vorgesetzter (Benutzername oder Name)') }}</label>
-            <div class="row">
-                <div><input type="text" id="supervisor_username" name="supervisor_username" value="{{ old('supervisor_username') }}" required aria-describedby="lookup-result"></div>
-                <div style="flex:0"><button type="button" class="primary small" id="btn-lookup" style="margin-top:0">{{ __('Suchen') }}</button></div>
-            </div>
-            <p class="hint" id="lookup-result" aria-live="polite">{{ __('Die Abteilung des Vorgesetzten kommt aus dem Verzeichnis bzw. aus seinem CrewGate-Konto – dort wird der Mitarbeiter arbeiten.') }}</p>
-
-            @if($intakeFields->isNotEmpty())
-                <h2>{{ __('Angaben zur Stelle') }}</h2>
-                @foreach($intakeFields as $field)
-                    <div data-processes="{{ implode(',', $field->processes ?? array_keys(\App\Models\Onboarding::PROCESSES)) }}">
-                        @include('partials.field-input', ['field' => $field])
+        <fieldset class="form-section">
+            <legend>{{ __('Vorgesetzter') }}</legend>
+            <div class="fields">
+                <div class="field wide">
+                    <label for="supervisor_username">{{ __('Vorgesetzter (Benutzername oder Name)') }}</label>
+                    <div class="joined">
+                        <input type="text" id="supervisor_username" name="supervisor_username" @error('supervisor_username') aria-invalid="true" @enderror value="{{ old('supervisor_username') }}" required autocapitalize="none" spellcheck="false" aria-describedby="lookup-result">
+                        <button type="button" class="secondary" id="btn-lookup"><x-icon name="search" />{{ __('Suchen') }}</button>
                     </div>
-                @endforeach
-            @endif
-
-            <div class="row">
-                <div><label for="supervisor_due_date">{{ __('Erledigen bis: Vorgesetzter (optional)') }}</label><input type="date" id="supervisor_due_date" name="supervisor_due_date" value="{{ old('supervisor_due_date') }}"></div>
-                <div><label for="roles_due_date">{{ __('Erledigen bis: Abteilungen (optional)') }}</label><input type="date" id="roles_due_date" name="roles_due_date" value="{{ old('roles_due_date') }}"></div>
+                    @include('partials.field-error', ['name' => 'supervisor_username', 'id' => 'supervisor_username'])
+                    <p class="hint" id="lookup-result" aria-live="polite">{{ __('Die Abteilung des Vorgesetzten kommt aus dem Verzeichnis bzw. aus seinem CrewGate-Konto – dort wird der Mitarbeiter arbeiten.') }}</p>
+                </div>
             </div>
-            <p class="hint">{{ __('Bei Erreichen der Frist geht automatisch eine Erinnerung mit den offenen Aufgaben an den Vorgesetzten. Erinnerungen an die Abteilungen lassen sich in den Einstellungen aktivieren.') }}</p>
+        </fieldset>
 
-            <label for="notes">{{ __('Notizen (optional)') }}</label>
-            <textarea id="notes" name="notes" rows="3">{{ old('notes') }}</textarea>
+        @if($intakeFields->isNotEmpty())
+            <fieldset class="form-section">
+                <legend>{{ __('Angaben zur Stelle') }}</legend>
+                <div class="fields">
+                    @foreach($intakeFields as $field)
+                        <div @class(['field', 'wide' => in_array($field->type, ['product', 'multiselect'], true)]) data-processes="{{ implode(',', $field->processes ?? array_keys(\App\Models\Onboarding::PROCESSES)) }}">
+                            @include('partials.field-input', ['field' => $field])
+                        </div>
+                    @endforeach
+                </div>
+            </fieldset>
+        @endif
 
-            <button class="primary">{{ __('Anlegen') }}</button>
+        <fieldset class="form-section">
+            <legend>{{ __('Fristen und Notizen') }}<small>{{ __('alles freiwillig') }}</small></legend>
+            <div class="fields">
+                <div class="field"><label for="supervisor_due_date">{{ __('Erledigen bis: Vorgesetzter (optional)') }}</label><input type="date" id="supervisor_due_date" name="supervisor_due_date" @error('supervisor_due_date') aria-invalid="true" aria-describedby="supervisor_due_date-error" @enderror value="{{ old('supervisor_due_date') }}">@include('partials.field-error', ['name' => 'supervisor_due_date', 'id' => 'supervisor_due_date'])</div>
+                <div class="field"><label for="roles_due_date">{{ __('Erledigen bis: Abteilungen (optional)') }}</label><input type="date" id="roles_due_date" name="roles_due_date" @error('roles_due_date') aria-invalid="true" aria-describedby="roles_due_date-error" @enderror value="{{ old('roles_due_date') }}">@include('partials.field-error', ['name' => 'roles_due_date', 'id' => 'roles_due_date'])</div>
+                <p class="hint wide">{{ __('Bei Erreichen der Frist geht automatisch eine Erinnerung mit den offenen Aufgaben an den Vorgesetzten. Erinnerungen an die Abteilungen lassen sich in den Einstellungen aktivieren.') }}</p>
+                <div class="field wide"><label for="notes">{{ __('Notizen (optional)') }}</label><textarea id="notes" name="notes" rows="3">{{ old('notes') }}</textarea></div>
+            </div>
+        </fieldset>
 
-            <script>
-                // Felder je gewählter Prozessart ein-/ausblenden;
-                // ausgeblendete Eingaben werden deaktiviert (nicht gesendet).
-                // Show/hide fields depending on the selected process type;
-                // hidden inputs are disabled (not submitted).
-                (function () {
-                    const sel = document.getElementById('process');
-                    const dateLabel = document.querySelector('[data-datelabel]');
-                    function apply() {
-                        document.querySelectorAll('[data-processes]').forEach(function (el) {
-                            const ok = el.dataset.processes.split(',').includes(sel.value);
-                            el.style.display = ok ? '' : 'none';
-                            el.querySelectorAll('input, select, textarea').forEach(function (i) { i.disabled = !ok; });
-                        });
-                        if (dateLabel) dateLabel.textContent = dateLabel.getAttribute('data-' + sel.value.replace(/_/g, '-')) || dateLabel.getAttribute('data-default') || dateLabel.getAttribute('data-onboarding');
-                    }
-                    sel.addEventListener('change', apply);
-                    apply();
-                })();
-            </script>
-        </form>
-    </div>
+        <div class="form-actions">
+            <button class="primary">{{ __('Vorgang anlegen') }}</button>
+            <p class="hint">{{ __('Der Vorgesetzte bekommt eine E-Mail und pflegt dann die Angaben für die Abteilungen.') }}</p>
+        </div>
+
+        <script>
+            // Felder je gewählter Prozessart ein-/ausblenden;
+            // ausgeblendete Eingaben werden deaktiviert (nicht gesendet).
+            // Show/hide fields depending on the selected process type;
+            // hidden inputs are disabled (not submitted).
+            (function () {
+                const sel = document.getElementById('process');
+                const dateLabel = document.querySelector('[data-datelabel]');
+                function apply() {
+                    document.querySelectorAll('[data-processes]').forEach(function (el) {
+                        const ok = el.dataset.processes.split(',').includes(sel.value);
+                        el.style.display = ok ? '' : 'none';
+                        el.querySelectorAll('input, select, textarea').forEach(function (i) { i.disabled = !ok; });
+                    });
+                    if (dateLabel) dateLabel.textContent = dateLabel.getAttribute('data-' + sel.value.replace(/_/g, '-')) || dateLabel.getAttribute('data-default') || dateLabel.getAttribute('data-onboarding');
+                }
+                sel.addEventListener('change', apply);
+                apply();
+            })();
+        </script>
+    </form>
 
     <script>
         // Vorgesetzten im Verzeichnis und in den eigenen Konten suchen
@@ -110,10 +128,4 @@
             });
         })();
     </script>
-
-    <div class="panel">
-        <h2 style="margin-top:0">{{ __('Mehrere Mitarbeiter per CSV anlegen') }}</h2>
-        <p class="hint" style="margin-top:0">{{ __('Für Sammel-Anlagen (z. B. Ausbildungsjahrgang) gibt es einen geführten Assistenten: Vorlage herunterladen, ausfüllen, hochladen – anschließend prüfen Sie jede Zeile, wählen den Vorgesetzten aus und legen die Vorgänge einzeln an.') }}</p>
-        <a class="primary small" style="text-decoration:none;padding:.45rem .9rem;border-radius:10px;display:inline-block" href="{{ route('onboardings.import') }}">{{ __('Import-Assistenten öffnen') }}</a>
-    </div>
 @endsection

@@ -1,5 +1,5 @@
 @extends('errors.layout')
-@section('symbol', '🛠')
+@section('symbol', 'tool')
 @section('code', '500')
 @section('title', __('Da ist etwas schiefgegangen'))
 @section('text', __('Ein unerwarteter Fehler ist aufgetreten. Ihre letzte Aktion wurde vermutlich nicht ausgeführt.'))

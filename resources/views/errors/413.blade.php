@@ -1,5 +1,5 @@
 @extends('errors.layout')
-@section('symbol', '📦')
+@section('symbol', 'upload')
 @section('code', '413')
 @section('title', __('Die Datei ist zu groß'))
 @section('text', __('Die gesendeten Daten sind größer, als der Server annimmt (höchstens :max).', ['max' => \App\Support\ErrorPage::uploadLimit()]))

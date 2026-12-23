@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Setting;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use RuntimeException;
 
@@ -50,6 +51,15 @@ class Directory
 
     public const ENCRYPTION = ['ldaps' => 'LDAPS (Port 636)', 'starttls' => 'STARTTLS (Port 389)', 'none' => 'keine (nur im Testnetz)'];
 
+    /**
+     * So lange gilt eine Anmeldung mit Verzeichniskonto höchstens. Ob das Konto
+     * im Verzeichnis inzwischen gesperrt ist, zeigt erst die nächste Anmeldung.
+     *
+     * Longest time a sign-in with a directory account is valid. Whether the
+     * account has been locked in the directory only shows at the next sign-in.
+     */
+    public const SESSION_HOURS = 10;
+
     private const GROUP_CLASSES = '(|(objectClass=group)(objectClass=groupOfNames)(objectClass=groupOfUniqueNames)(objectClass=posixGroup))';
 
     /**
@@ -65,6 +75,21 @@ class Directory
      */
     public const DEFAULT_FILTER = '(|(&(objectCategory=person)(objectClass=user)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))'
         . '(objectClass=inetOrgPerson)(objectClass=posixAccount))';
+
+    /**
+     * Höchstdauer der Anmeldung erreicht? Zählt beim Öffnen einer Seite. Zum
+     * Absenden und Speichern bleibt eine Stunde mehr, damit ein begonnenes
+     * Formular nicht verloren geht.
+     *
+     * Longest sign-in time reached? Counts when a page is opened. Submitting
+     * and saving get one more hour so that a form in progress is not lost.
+     */
+    public static function sessionOver(Request $request, int $signedInAt): bool
+    {
+        $page = $request->isMethod('GET') && str_contains((string) $request->header('Accept'), 'text/html');
+
+        return $signedInAt < now()->subHours(self::SESSION_HOURS + ($page ? 0 : 1))->timestamp;
+    }
 
     /** @var \LDAP\Connection|resource|null */
     private $connection = null;
@@ -482,6 +507,28 @@ class Directory
         return $list;
     }
 
+    // ---- Anmeldebremse / Sign-in throttle ---------------------------------------
+
+    /**
+     * Schlüssel der Anmeldebremse je Konto. Das Verzeichnis kennt für ein Konto mehrere
+     * Schreibweisen („FIRMA\\eva“, „eva@firma.test“, „Éva“, Leerzeichen). Alle ergeben hier
+     * denselben Wert, sonst ließe sich die Sperre mit immer neuen Schreibweisen umgehen.
+     * Reine Textregel ohne Abfrage: Sie kostet keine Zeit und verrät nicht, ob es das Konto gibt.
+     *
+     * Key of the sign-in throttle per account. The directory knows several spellings for one
+     * account ("FIRMA\\eva", "eva@firma.test", "Éva", spaces). All of them result in the same
+     * value here, otherwise the lock could be bypassed with ever new spellings.
+     * A pure text rule without a lookup: it costs no time and does not reveal whether the account exists.
+     */
+    public static function signInKey(string $username): string
+    {
+        $name = str_contains($username, '\\') ? substr($username, strrpos($username, '\\') + 1) : $username;
+        $name = explode('@', $name, 2)[0];
+        $key = preg_replace('/[^a-z0-9._-]/', '', mb_strtolower(\Illuminate\Support\Str::ascii($name)));
+
+        return $key !== '' ? $key : 'x' . hash('sha256', mb_strtolower(trim($username)));
+    }
+
     // ---- Gruppen vergleichen / Comparing groups --------------------------------
 
     /**
@@ -497,9 +544,14 @@ class Directory
         if ($wanted === '') {
             return false;
         }
-        $wantedDn = self::normaliseDn($wanted);
+        // Ist ein DN eingetragen, zählt nur der DN. Sonst gäbe eine fremde Gruppe, deren Name
+        // wie dieser DN lautet, dieselben Rechte
+        // If a DN is entered, only the DN counts. Otherwise a foreign group whose name reads
+        // like this DN would grant the same rights
+        $isDn = str_contains($wanted, '=');
+        $target = $isDn ? self::normaliseDn($wanted) : $wanted;
         foreach ($groups as $dn) {
-            if (self::normaliseDn((string) $dn) === $wantedDn || self::cn((string) $dn) === $wanted) {
+            if (($isDn ? self::normaliseDn((string) $dn) : self::cn((string) $dn)) === $target) {
                 return true;
             }
         }

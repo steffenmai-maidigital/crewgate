@@ -2,8 +2,8 @@
 @section('title', $title)
 @section('content')
     <div class="panel legal-page">
-        <h1 style="margin-top:0">{{ $type === 'imprint' ? '⚖️' : '🔒' }} {{ $title }}</h1>
+        <h1>{{ $title }}</h1>
         {!! $html !!}
     </div>
-    <p><a href="{{ url('/') }}">‹ {{ __('Zur Startseite') }}</a></p>
+    <p><a class="btn secondary" href="{{ url('/') }}"><x-icon name="arrow-left" />{{ __('Zur Startseite') }}</a></p>
 @endsection

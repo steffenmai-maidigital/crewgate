@@ -51,6 +51,20 @@ class Role extends Model
     }
 
     /**
+     * Was beim Löschen mit verschwindet (für Rückfrage und Protokoll)
+     *
+     * What disappears on deletion (for the confirmation and the log)
+     */
+    public function usage(): array
+    {
+        return [
+            'Felder'         => $this->fields()->count(),
+            'Angaben'        => OnboardingValue::whereIn('custom_field_id', $this->fields()->pluck('id'))->count(),
+            'Quittierungen'  => OnboardingStep::where('role_id', $this->id)->count(),
+        ];
+    }
+
+    /**
      * Rollen in Workflow-Reihenfolge (ohne die HR-Anlage-Rolle)
      *
      * Roles in workflow order (without the HR intake role)

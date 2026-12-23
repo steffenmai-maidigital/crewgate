@@ -12,23 +12,22 @@
 - Synology NAS mit **DSM 7.2** oder neuer
 - Paket **Container Manager** aus dem Paket-Zentrum
 - mindestens 2 GB Arbeitsspeicher im NAS
-- Intel/AMD-Modelle (z. B. Plus-Serie) und ARM-Modelle werden unterstützt; auf
-  ARM dauert der erste Bau deutlich länger
-- Internetzugang des NAS **beim Bauen**; im Betrieb braucht CrewGate kein Internet
-- für den Normalbetrieb: Netzwerkzugriff vom NAS auf den Domain Controller
+- Intel/AMD-Modelle (z. B. Plus-Serie) und ARM-Modelle werden unterstützt
+- Internetzugang des NAS zu `ghcr.io` für das Image (rund 260 MB) und seine
+  Updates; im Betrieb braucht CrewGate kein Internet
+- für die Anmeldung über ein Verzeichnis (freiwillig): Netzwerkzugriff vom NAS auf
+  den Domain Controller
 
-## 1. Dateien auf das NAS bringen
+## 1. Ordner und Compose-Datei anlegen
 
-1. Auf GitHub **Code → Download ZIP** wählen oder das ZIP eines Releases
-   herunterladen.
-2. In der **File Station** im freigegebenen Ordner `docker` einen Ordner
-   `crewgate` anlegen.
-3. Das ZIP dorthin hochladen, Rechtsklick → **Extrahieren → Hier
-   extrahieren**. Danach müssen `Dockerfile`, `docker-compose.yml`, `app/`
-   usw. **direkt** in `docker/crewgate/` liegen – nicht in einem Unterordner
-   wie `crewgate-main/`. Sonst den Inhalt eine Ebene nach oben verschieben.
-4. Im Ordner `docker/crewgate` einen leeren Ordner **`backups`** anlegen. Die
-   Synology legt ihn nicht selbst an; ohne ihn startet das Projekt nicht.
+1. In der **File Station** im freigegebenen Ordner `docker` einen Ordner
+   `crewgate` anlegen und darin einen leeren Ordner **`backups`**. Die Synology
+   legt `backups` nicht selbst an; ohne ihn startet das Projekt nicht.
+2. Die [docker-compose.yml auf GitHub](https://github.com/steffenmai-maidigital/crewgate/blob/main/docker-compose.yml)
+   öffnen und mit **Download raw file** herunterladen.
+3. Die Datei in der File Station nach `docker/crewgate` hochladen.
+
+Mehr Dateien sind nicht nötig, das Programm steckt im fertigen Image.
 
 ## 2. Einstellungen anpassen
 
@@ -52,8 +51,8 @@ DSM öffnen (Paket „Text Editor“) oder später im Container Manager unter
 3. **Pfad:** den Ordner `docker/crewgate` wählen.
 4. **Quelle:** „Vorhandene docker-compose.yml verwenden“ (wird erkannt).
 5. Den Schritt **Webportal** überspringen – HTTPS kommt in Schritt 5.
-6. **Fertig**. Der erste Start baut das Abbild und dauert je nach NAS 5 bis
-   20 Minuten. Den Fortschritt zeigt **Projekt `crewgate` → Protokoll**.
+6. **Fertig**. Der erste Start lädt das Image und dauert wenige
+   Minuten. Den Fortschritt zeigt **Projekt `crewgate` → Protokoll**.
 
 Fertig ist es, wenn beide Container **`crewgate`** und **`crewgate-scheduler`**
 grün laufen. Dann im Browser öffnen: `http://<NAS-IP>:7101`.
@@ -64,7 +63,7 @@ Im Demo-Modus mit `anna.hr` (Personalabteilung) oder `max.admin`
 (Administrator) und dem Passwort `demo` anmelden. Für den Normalbetrieb mit
 einem Konto aus der Administratoren-Gruppe anmelden und die
 **Einstellungen** ausfüllen (Firma, E-Mail-Versand mit Portal-Link,
-Berechtigungen), dann unter **Rollen** die AD-Gruppen einlesen. Die ausführliche
+Berechtigungen), dann unter **Rollen** die Gruppen aus dem Verzeichnis einlesen. Die ausführliche
 Reihenfolge steht in [docker.md](docker.md#33-in-der-oberfläche-einrichten).
 
 Wer vom Demo-Modus auf Normalbetrieb umstellt, ohne die Datenbank zu leeren:
@@ -87,7 +86,8 @@ Admin-Recht werden gesperrt. Siehe [docker.md](docker.md#32-neu-starten).
 3. Unter Systemsteuerung → Sicherheit → Zertifikat → **Einstellungen** dem
    neuen Eintrag das Zertifikat zuordnen.
 4. In der `docker-compose.yml` `APP_URL: "https://onboarding.firma.de"` setzen
-   und das Projekt neu erstellen (**Aktion → Bereinigen und neu erstellen**).
+   und das Projekt neu erstellen (**Aktion → Bereinigen**, dann **Aktion
+   → Erstellen**).
 5. CrewGate über `https://onboarding.firma.de` öffnen.
 
 Mehr dazu, auch für Nginx Proxy Manager:
@@ -101,15 +101,32 @@ Mehr dazu, auch für Nginx Proxy Manager:
 
 ## Update
 
-1. Die eigene `docker-compose.yml` sichern (z. B. herunterladen).
-2. Projekt **stoppen**.
-3. Die neuen Dateien über die alten in `docker/crewgate` entpacken und die
-   gesicherte `docker-compose.yml` zurückkopieren.
-4. Projekt → **Aktion → Bereinigen und neu erstellen**.
+DSM meldet neue Images von `ghcr.io` meist nicht von selbst. Zwei Wege führen zum
+Update; die Daten in den Volumes und der Ordner `backups` bleiben bei beiden
+erhalten.
+
+**Per SSH, zwei Befehle:**
+
+```bash
+cd /volume1/docker/crewgate
+sudo docker compose pull
+sudo docker compose up -d
+```
+
+**Im Container Manager:**
+
+1. **Projekt** → `crewgate` → **Aktion → Stoppen**, danach **Aktion →
+   Bereinigen**. Das löscht nur die beiden Container.
+2. **Image** → `ghcr.io/steffenmai-maidigital/crewgate` auswählen → **Löschen**.
+3. **Projekt** → `crewgate` → **Aktion → Erstellen**. Container Manager lädt das
+   neue Image und startet beide Container.
 
 Beim Start prüft CrewGate die Version, sichert die Datenbank und spielt
-Änderungen automatisch ein. Die Daten in den Volumes bleiben erhalten.
-Ausführlich: [betrieb.md](betrieb.md).
+Änderungen automatisch ein. Ausführlich: [betrieb.md](betrieb.md#update).
+
+**Bisher selbst gebaut?** Bis Version 26112001 hat das NAS das Image selbst
+gebaut. So geht der Umstieg:
+[betrieb.md](betrieb.md#umstieg-von-einer-selbst-gebauten-installation).
 
 ## Alternative: per SSH
 
@@ -118,7 +135,7 @@ SSH aktivieren (Systemsteuerung → **Terminal & SNMP**), dann:
 ```bash
 ssh admin@<NAS-IP>
 cd /volume1/docker/crewgate
-sudo docker compose up -d --build
+sudo docker compose up -d
 sudo docker compose logs -f app
 ```
 
@@ -126,20 +143,19 @@ sudo docker compose logs -f app
 
 ## QNAP Container Station
 
-1. In der **File Station** das ZIP nach z. B. `/Container/crewgate` entpacken
-   (Dateien wieder **direkt** im Ordner) und darin den Ordner `backups`
-   anlegen.
-2. `docker-compose.yml` wie in Schritt 2 anpassen.
-3. **Container Station** → **Anwendungen** → **Erstellen** →
+1. In der **File Station** z. B. den Ordner `/Container/crewgate` anlegen und darin
+   einen Ordner `backups`.
+2. Die `docker-compose.yml` wie in Schritt 1 herunterladen und wie in Schritt 2
+   anpassen. Bei beiden Diensten den Sicherungsordner mit vollem Pfad eintragen:
+   `/share/Container/crewgate/backups:/backups` statt `./backups:/backups`.
+3. **Container Station** öffnen → **Anwendungen** → **Erstellen** →
    Anwendungsname `crewgate` → den Inhalt der `docker-compose.yml` einfügen.
-   Weil CrewGate beim ersten Start gebaut wird, braucht Container Station den
-   Ordner als Bau-Kontext. Klappt das in der Oberfläche nicht, ist SSH der
-   verlässliche Weg:
+   Klappt das in der Oberfläche nicht, ist SSH der verlässliche Weg:
 
    ```bash
    ssh admin@<NAS-IP>
    cd /share/Container/crewgate
-   docker compose up -d --build
+   docker compose up -d
    ```
 4. `http://<NAS-IP>:7101` öffnen und wie in Schritt 4 weitermachen.
 5. **HTTPS:** In QTS bzw. QuTS hero unter **Systemsteuerung → Netzwerk- &
@@ -151,10 +167,10 @@ sudo docker compose logs -f app
 
 | Problem | Lösung |
 |---|---|
-| Projekt lässt sich nicht erstellen: „bind source path does not exist“ | Der Ordner `backups` fehlt im Projektordner (Schritt 1.4). |
-| Der Bau bricht ab | Protokoll ansehen. Meist fehlte kurz das Internet: einfach erneut **Erstellen**. |
+| Projekt lässt sich nicht erstellen: „bind source path does not exist“ | Der Ordner `backups` fehlt im Projektordner (Schritt 1). |
+| Das Image lässt sich nicht laden | Protokoll ansehen. Meist fehlte kurz das Internet, oder eine Firewall sperrt `ghcr.io`: danach erneut **Erstellen**. |
 | Container startet nicht, Protokoll meldet „Downgrade abgelehnt“ | Siehe [betrieb.md](betrieb.md#zurück-zu-einer-älteren-version). |
 | „Server Error“ im Browser | `APP_DEBUG: "true"` setzen, Projekt neu erstellen, Fehlermeldung lesen, danach wieder `"false"`. |
 | Seite ohne Gestaltung oder „Zu viele Weiterleitungen“ | [reverse-proxy.md](reverse-proxy.md#häufige-fehler) |
-| Anmeldung schlägt fehl | `LDAP_LOGGING: "true"` ergänzen, Projekt neu erstellen und im **Protokoll** nachsehen. |
+| Anmeldung über das Verzeichnis schlägt fehl | **Einstellungen → Anmeldung → Verbindung testen**; die genaue Meldung steht unter **Hilfe → Letzte Fehler**. |
 | Nach dem Update alte Ansicht | Seite mit **Strg+F5** bzw. **Umschalt+Neu laden** aufrufen. |

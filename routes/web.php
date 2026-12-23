@@ -31,13 +31,15 @@ Route::get('/imprint', [\App\Http\Controllers\LegalController::class, 'imprint']
 Route::get('/privacy', [\App\Http\Controllers\LegalController::class, 'privacy'])->name('privacy');
 
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-// Bremse gegen Passwort-Raten: 10 Versuche je Minute und Adresse (Standard 06)
-// Throttle against password guessing: 10 attempts per minute and address (Standard 06)
-Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login.post');
+// Bremse gegen Passwort-Raten: 10 Versuche je Minute und Adresse (Standard 06);
+// eigener Name je Route, sonst teilen sich Passwort und Code einen Zähler
+// Throttle against password guessing: 10 attempts per minute and address (Standard 06);
+// own name per route, otherwise password and code would share one counter
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1,sign-in')->name('login.post');
 // Zweiter Faktor (TOTP) nach Passwort bzw. Verzeichnis
 // Second factor (TOTP) after password or directory
 Route::get('/login/code', [AuthController::class, 'showTwoFactor'])->name('login.code');
-Route::post('/login/code', [AuthController::class, 'twoFactor'])->middleware('throttle:15,1');
+Route::post('/login/code', [AuthController::class, 'twoFactor'])->middleware('throttle:15,1,code');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 // direkt aufgerufene Abmelde-Adresse: nicht mit „Method Not Allowed“ enden
 // sign-out address opened directly: do not end with "Method Not Allowed"
@@ -96,6 +98,7 @@ Route::middleware('ldap.auth')->group(function () {
         Route::delete('/processes/{process}', [\App\Http\Controllers\ProcessController::class, 'destroy'])->name('processes.destroy');
 
         Route::get('/audit-log', [\App\Http\Controllers\LogController::class, 'index'])->name('logs');
+        Route::post('/audit-log/verify', [\App\Http\Controllers\LogController::class, 'verify'])->name('logs.verify');
         Route::get('/audit-log/export', [\App\Http\Controllers\LogController::class, 'export'])->name('logs.export');
         Route::get('/audit-log/export-pdf', [\App\Http\Controllers\LogController::class, 'exportPdf'])->name('logs.export_pdf');
     });

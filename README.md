@@ -1,16 +1,50 @@
-# 🧭 CrewGate — Community Edition
+<img src="public/img/crewgate.svg" alt="" width="72" height="72">
 
-**Freies, selbst gehostetes HR-Prozessportal mit Active-Directory-Anbindung.**
-CrewGate bildet Einstellung, Stellenwechsel, Austritt und eigene Prozessarten
-als Workflow ab: HR legt den Vorgang an, der Vorgesetzte bereitet ihn vor,
-die Fachabteilungen (IT, Einkauf, Facility …) quittieren der Reihe nach, HR
-schließt ab. Die *Community Edition* ist die vollständige Open-Source-Fassung
-(AGPL-3.0). Alle Daten bleiben auf dem eigenen Server — eine SQLite-Datei,
-kein Cloud-Dienst, kein Tracking.
+# CrewGate – Community Edition
 
-*English version: [README.en.md](README.en.md)*
+**Deutsch** · [English](README.en.md)
 
----
+[![Aktuelle Version](https://img.shields.io/github/v/release/steffenmai-maidigital/crewgate?label=Version&color=2b6cb0)](https://github.com/steffenmai-maidigital/crewgate/releases/latest)
+[![Lizenz: AGPL-3.0-or-later](https://img.shields.io/badge/Lizenz-AGPL--3.0--or--later-2b6cb0)](LICENSE)
+[![Docker: amd64, arm64](https://img.shields.io/badge/Docker-amd64%20%C2%B7%20arm64-2b6cb0)](https://github.com/steffenmai-maidigital/crewgate/pkgs/container/crewgate)
+
+**Einstellung, Stellenwechsel und Austritt als nachvollziehbarer Ablauf: HR legt an, die Abteilungen quittieren, HR
+schließt ab.**
+
+- **Klarer Ablauf:** Der Vorgesetzte bereitet vor, danach bekommen IT, Einkauf und alle weiteren beteiligten Abteilungen
+  gleichzeitig ihre Aufgabe. An Fristen erinnert CrewGate per E-Mail.
+- **Need-to-know:** Jede Abteilung sieht nur ihre Felder und was ihr freigegeben ist, auch in den E-Mails.
+- **Nachweis:** Jeder Schritt steht im Protokoll mit SHA-256-Hash-Kette, Export als CSV und PDF. Abgeschlossene Vorgänge
+  löscht CrewGate auf Wunsch nach einer einstellbaren Frist.
+
+Ein Docker-Image mit SQLite auf dem eigenen Server. Anmeldung mit eigenen Konten, auf Wunsch zusätzlich über Active
+Directory oder LDAP.
+
+![Die Übersicht für HR in CrewGate: Aufgaben, offene Vorgänge und überfällige Fristen](docs/images/crewgate-uebersicht-de.webp)
+
+Weitere Bilder: [www.mai-digital.de/crewgate.html](https://www.mai-digital.de/crewgate.html)
+
+## In zwei Minuten ausprobieren
+
+Voraussetzung ist Docker. Der Befehl lädt das fertige Image (gut 250 MB) und startet es mit Beispielvorgängen:
+
+```bash
+docker run --rm --name crewgate-demo -p 127.0.0.1:7101:80 -e DEMO_MODE=true ghcr.io/steffenmai-maidigital/crewgate:latest
+```
+
+Dann <http://localhost:7101> öffnen und als `anna.hr` (HR), `petra.chef` (Vorgesetzte), `tim.it` (IT) oder `max.admin`
+(Administrator) anmelden, Passwort jeweils `demo`. E-Mails verschickt die Demo nicht. `Strg + C` beendet sie und löscht
+ihre Daten.
+
+Dauerhaft betreiben: siehe [Schnellstart](#schnellstart). Alle Anleitungen: [Anleitungen](#anleitungen).
+
+## Gut zu wissen
+
+- CrewGate führt durch den Ablauf und hält ihn fest. Konten im Verzeichnis legt es nicht selbst an und sperrt sie auch
+  nicht; das erledigt die IT und quittiert es.
+- CrewGate ist keine Personalakte und keine Zeiterfassung.
+- Es gibt kein Hosting-Angebot; CrewGate läuft im eigenen Netz, am besten hinter einem Reverse Proxy mit HTTPS.
+- Korrekturen gibt es für die neueste Version. Neue Versionen meldet GitHub per E-Mail: **Watch → Custom → Releases**.
 
 ## Warum?
 
@@ -28,29 +62,30 @@ CrewGate macht daraus einen nachvollziehbaren Workflow:
   Konten per Haken vergeben.
 - **Need-to-know**: Jede Abteilung sieht nur ihre eigenen Felder und das, was
   ihr ausdrücklich freigegeben wurde — in der Oberfläche und in den E-Mails.
-- **Revisionssicheres Protokoll**: append-only mit SHA-256-Hash-Kette,
+- **Revisionssicheres Protokoll** mit SHA-256-Hash-Kette,
   CSV- und PDF-Export, optional monatlicher Audit-Bericht an die Auditoren.
 - **Automatische Löschung** abgeschlossener Vorgänge nach einer frei
-  wählbaren Frist.
+  wählbaren Frist. Name und Feldwerte verschwinden dann auch aus Protokoll und
+  Mail-Log, die Hash-Kette bleibt prüfbar.
 
 ## Funktionen
 
 | Bereich | Was geht |
 |---|---|
 | Prozessarten | Einstellung, Stellenwechsel, Austritt und Stammdatenänderung eingebaut; eigene Arten (z. B. „Azubi-Übernahme“) mit verkürztem Workflow — nicht beteiligte Abteilungen werden weder benachrichtigt noch müssen sie quittieren |
-| Workflow | Rollen mit Sortiernummer; Vorbereitung durch den Vorgesetzten mit Zwischenspeichern, danach Benachrichtigung der Abteilungen; Quittieren direkt aus der Aufgabenliste; HR-Abschluss; Workflow-Grafik auf Übersicht und Vorgangsseite |
+| Workflow | Rollen mit Sortiernummer; Vorbereitung durch den Vorgesetzten mit Zwischenspeichern, danach Benachrichtigung der Abteilungen; Quittieren direkt aus der Aufgabenliste; HR-Abschluss; Laufzettel auf der Vorgangsseite: wer wann quittiert hat und wo der Vorgang liegt |
 | Vorgesetzte | HR trägt den Vorgesetzten ein, seine Abteilung kommt aus dem AD (`department`) oder seinem CrewGate-Konto; er sieht seine Vorgänge vollständig und füllt in der Vorbereitung die Schritte aller Abteilungen aus. Kollegen derselben Abteilung sehen nur die Kopfdaten |
 | Felder | je Rolle und Prozess: Auswahl, Mehrfachauswahl, Checkbox, Datum, Produktauswahl und Freitext mit Regex; Felder der HR-Anlage; „für alle Abteilungen sichtbar“ |
 | Produktkatalog | Produkte mit Bild, Preis, Artikel- und Herstellernummer; Kategorien mit Farbe und Reihenfolge; Pflege durch die zuständige Rolle selbst |
 | Sichtbarkeit | je Rolle „Sieht Daten von“; HR, Admins, Auditoren und Vorgesetzte sehen den ganzen Vorgang; Konten ohne Bezug zum Vorgang bekommen keinen Zugriff |
-| E-Mails | Text-Mail an die zentrale Adresse der nächsten Rolle mit den für sie sichtbaren Daten; nie Direktlinks, nur ein pauschaler Portal-Link; Vorlagen DE/EN anpassbar; Mail-Log mit Volltext und Status |
+| E-Mails | E-Mail (gestaltet und als reiner Text) an die zentrale Adresse der nächsten Rolle mit den für sie sichtbaren Daten; nie Direktlinks, nur ein pauschaler Portal-Link; Vorlagen DE/EN anpassbar; Mail-Log mit Volltext und Status |
 | Fristen | Erledigungsdatum für Vorgesetzte und Abteilungen, automatische Erinnerungen |
 | Massenimport | CSV-Import für viele Vorgänge auf einmal (z. B. Ausbildungsjahrgang) |
 | API v2 | Vorgänge anlegen (geprüft wie das Formular), Status und Werte abrufen — für HR- und ITSM-Systeme ([docs/API.md](docs/API.md)) |
 | Protokoll | wer wann was ausgefüllt, quittiert, verschickt oder geändert hat; Hash-Kette; CSV- und PDF-Export; Rolle „Auditor“ mit reinem Lesezugriff |
 | Löschung | per Schalter, Frist 1–120 Monate nach Abschluss, täglich um 02:00 Uhr; jede Löschung wird protokolliert |
-| Sprachen | Deutsch und Englisch, Umschalter mit Flaggen; englische Bezeichnungen für Felder, Produkte, Kategorien, Prozesse und Rollen; Mails und Exporte zweisprachig |
-| Gestaltung | Firmenname, Logo, Header-, Akzent- und Footer-Farbe, Footer-Text; Glas-Design, hell und dunkel |
+| Sprachen | Deutsch und Englisch; englische Bezeichnungen für Felder, Produkte, Kategorien, Prozesse und Rollen; Mails und Exporte zweisprachig |
+| Gestaltung | Firmenname, Logo, Header-, Akzent- und Footer-Farbe, Footer-Text; hell und dunkel |
 | Impressum und Datenschutz | einzeln einschaltbar, als eigener Text oder Link auf die Firmen-Homepage; ohne Anmeldung erreichbar, mit Vorlage für die Datenschutzhinweise |
 | Hilfe | Version, Lizenz, Handbücher und Änderungshistorie direkt in der Anwendung (Footer → **Hilfe**) |
 | Anmeldung | eigene Konten (Menü **Benutzer**) immer; Verzeichnis optional (Active Directory, Samba AD, OpenLDAP, Univention) mit „Verbindung testen“; Gruppen als DN oder Name (Name wird beim Speichern eindeutig zum DN), verschachtelte AD-Gruppen; Startpasswörter müssen geändert werden; Notzugang per `php artisan crewgate:admin-password` (auch `--disable-2fa`) |
@@ -64,14 +99,14 @@ CrewGate macht daraus einen nachvollziehbaren Workflow:
 |---|---|
 | **HR** | Vorgänge anlegen (einzeln oder per CSV), abschließen, abbrechen, löschen; Prozessarten und Felder der HR-Anlage pflegen; Protokoll lesen |
 | **Ersteller-Gruppe** | zusätzlich zu HR Vorgänge anlegen |
-| **Vorgesetzter** | Vorgänge seiner Abteilung sehen, vorbereiten und absenden |
+| **Vorgesetzter** | Vorgänge sehen, vorbereiten und absenden, in denen er als Vorgesetzter eingetragen ist |
 | **Abteilung** (Rolle) | eigene Schritte bearbeiten und quittieren; eigene Felder und Produkte pflegen |
 | **Admin** | Rollen, Felder, Kategorien, Einstellungen, Mail-Log, API-Token, Lizenz |
 | **Auditor** | Protokoll lesen und exportieren, sonst nichts |
 
-Die Zuordnung erfolgt ausschließlich über AD-Gruppen (unter
-**Einstellungen → Berechtigungen**, Startwerte aus `AD_GROUP_HR` und
-`AD_GROUP_ADMIN`). Die vollständige Rechte-Matrix steht in
+Eigene Konten bekommen ihre Rollen im Menü **Benutzer**, Verzeichniskonten aus
+ihren Gruppen (unter **Einstellungen → Berechtigungen**, Startwerte aus `AD_GROUP_HR`
+und `AD_GROUP_ADMIN`). Die vollständige Rechte-Matrix steht in
 [docs/SECURITY.md](docs/SECURITY.md#3-autorisierung-rollenbasiert-über-ad-gruppen).
 
 ## Anleitungen
@@ -84,20 +119,38 @@ Die Zuordnung erfolgt ausschließlich über AD-Gruppen (unter
 
 ## Schnellstart
 
-Voraussetzung ist Docker mit Compose.
+Voraussetzung ist Docker mit Compose. Eine Datei genügt, das Programm steckt im
+fertigen Image:
 
 ```bash
-git clone https://github.com/steffenmai-maidigital/crewgate.git
-cd crewgate
-mkdir -p backups
-docker compose up -d --build
+mkdir -p crewgate/backups && cd crewgate
+curl -fLO https://raw.githubusercontent.com/steffenmai-maidigital/crewgate/main/docker-compose.yml
+docker compose up -d --wait
+docker compose logs app | grep -A1 "Erstes Admin"
 ```
 
-Danach ist CrewGate unter <http://localhost:7101> erreichbar, im
-Normalbetrieb (siehe unten). Zum Ausprobieren gibt es den **Demo-Modus**: in
-`docker-compose.yml` `DEMO_MODE: "true"` setzen. Dann gibt es acht Demo-Konten
-mit Beispielvorgängen, kein Verzeichnis ist nötig, E-Mails landen im Protokoll
-statt beim Mailserver.
+Danach ist CrewGate unter <http://localhost:7101> erreichbar. Die letzte Zeile zeigt
+das zufällig erzeugte Startpasswort für `admin`; es muss bei der ersten Anmeldung
+geändert werden. Wer lieber ein eigenes festlegt, trägt es vor dem ersten Start als
+`ADMIN_PASSWORD` in die `docker-compose.yml` ein. Dort stehen auch Port und Adresse.
+
+**Update:** `docker compose pull && docker compose up -d`. GitHub baut das Image jeden
+Montag mit aktuellen Patches neu, deshalb lohnt es sich auch ohne neue Versionsnummer.
+Mehr in der Anleitung [Betrieb](installation/betrieb.md).
+
+**Bisher selbst gebaut?** Bis Version 26112001 war das der übliche Weg. Die Daten bleiben beim
+[Umstieg auf das fertige Image](installation/betrieb.md#umstieg-von-einer-selbst-gebauten-installation)
+erhalten.
+
+**Nur ausprobieren:** Dieser Befehl startet eine Demo auf dem eigenen Rechner. Beim
+Beenden mit **Strg+C** gehen ihre Daten verloren.
+
+```bash
+docker run --rm -p 127.0.0.1:7101:80 -e DEMO_MODE=true ghcr.io/steffenmai-maidigital/crewgate:latest
+```
+
+Dann gibt es acht Demo-Konten mit Beispielvorgängen, kein Verzeichnis ist nötig,
+E-Mails landen im Protokoll statt beim Mailserver.
 
 | Konto | Passwort | Rolle |
 |---|---|---|
@@ -110,8 +163,8 @@ statt beim Mailserver.
 | `eva.einkauf` | `demo` | Abteilung Einkauf |
 | `frank.facility` | `demo` | Abteilung Facility |
 
-Demodaten neu aufbauen: `docker exec crewgate php artisan demo:seed --fresh`
-(elf Beispielvorgänge über alle Prozessarten und Stände).
+Mit Compose geht es genauso: `DEMO_MODE: "true"` in der `docker-compose.yml`. Demodaten
+neu aufbauen: `docker exec crewgate php artisan demo:seed --fresh`.
 
 ### Normalbetrieb
 
@@ -155,12 +208,13 @@ setzen, siehe [installation/reverse-proxy.md](installation/reverse-proxy.md).
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `DEMO_MODE` | true (Compose) | Demo-Konten und Beispieldaten, kein Verzeichnis |
+| `DEMO_MODE` | false | `true` = Demo-Konten und Beispieldaten, kein Verzeichnis; nur zum Ausprobieren |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | admin / *(leer = zufällig, steht im Protokoll)* | erster Administrator als eigenes Konto, nur beim allerersten Start |
 | `TEST_MODE` | false | zeigt „TESTSYSTEM“ als Banner, unter Support und auf allen Exporten |
 | `APP_URL` | http://localhost:7101 | öffentliche Adresse; beginnt sie mit `https://`, entstehen alle Links mit https |
 | `APP_KEY` | *(leer = beim ersten Start erzeugt, liegt in `/data/.app_key`)* | nur setzen, wenn ein bestimmter Schlüssel gelten soll |
 | `TRUSTED_PROXIES` | interne Netze | Reverse Proxys, deren `X-Forwarded-*`-Angaben geglaubt werden; `*` = allen (nicht empfohlen) |
+| `APP_TIMEZONE` | Europe/Berlin | Zeitzone für Uhrzeiten und nächtliche Aufgaben; bei beiden Diensten gleich |
 | `BACKUP_PATH` | /backups | Ordner der nächtlichen Sicherung (im Compose `./backups`) |
 | `BACKUP_KEEP_DAYS` | 14 | so lange bleiben die nächtlichen Sicherungen liegen (mindestens 4) |
 | `SOURCE_URL` | *(leer)* | Link zum Quellcode in der Fußzeile; bei eigenen Änderungen auf das eigene Repo setzen (AGPL) |
@@ -236,25 +290,30 @@ Beim Start des App-Containers läuft automatisch `php artisan app:upgrade`:
 
 Ablauf und Rückweg: [installation/betrieb.md](installation/betrieb.md).
 
-## Versionen und Docker-Abbilder
+## Versionen und Docker-Images
 
 Versionsnummern folgen dem Schema **JJMMTTNN**: Datum plus laufende Nummer
 des Tages. `26101701` ist die erste Version am 17.10.2026. Ältere Stände
 trugen die Nummer 1.0 mit Build-Zeitstempel (siehe [CHANGELOG](CHANGELOG.md)).
 
-Jeder Bau erzeugt das Docker-Abbild **`crewgate:latest`**. Eine veröffentlichte
-Version bekommt zusätzlich ihre Nummer als Tag, z. B. **`crewgate:26101701`**.
-Für jede Version baut GitHub das Abbild außerdem für Intel/AMD und ARM und legt
-es als `ghcr.io/steffenmai-maidigital/crewgate:<version>` und `:latest` in die
-Paketablage.
+Das Image gibt es für Intel/AMD und ARM:
 
-Neue Versionen veröffentlichen die Betreuer; was sich in jeder Version ändert,
-steht im [CHANGELOG](CHANGELOG.md).
+| Name | Inhalt |
+|---|---|
+| `ghcr.io/steffenmai-maidigital/crewgate:latest` | die neueste Version |
+| `ghcr.io/steffenmai-maidigital/crewgate:<version>` | eine bestimmte Version, z. B. `:26112001` |
+
+GitHub baut die neueste Version jeden Montag neu, damit aktuelle Patches für PHP,
+Debian und die PHP-Pakete hineinkommen. Am Programm ändert der Neubau nichts. Wie
+man eine Version festhält oder zurückgeht, steht unter
+[Betrieb](installation/betrieb.md#versionen), wie man ein Image prüft, in der
+[SECURITY.md](SECURITY.md#image-prüfen). Was sich in jeder Version ändert, steht im
+[CHANGELOG](CHANGELOG.md).
 
 ## Entwicklung
 
 ```bash
-docker build -t crewgate:dev .
+docker build --pull -t crewgate:dev .
 docker run --rm -p 7101:80 -e DEMO_MODE=true -e APP_DEBUG=true crewgate:dev
 ```
 
@@ -265,7 +324,7 @@ app/Models            Onboarding (Vorgang), OnboardingStep, OnboardingValue, Rol
                       CustomField, Process, Product, ProductCategory, ActivityLog, MailLog, Setting
 app/Services          WorkflowService (Statusmaschine), LdapService (Benutzersuche, Gruppen),
                       DemoDirectory, MailService, ReportService (PDF), UpgradeService, LicenseService
-app/Support           Directory (LDAP-Anbindung, gemeinsamer Baustein), ProductInfo, LegalPages, ErrorPage, Mfa
+app/Support           Directory (LDAP-Anbindung, gemeinsame Komponente), ProductInfo, LegalPages, ErrorPage, Mfa
 app/Http/Controllers  Vorgänge, Rollen, Felder, Produkte, Einstellungen, Protokoll, API v2
 app/Console/Commands  purge, ad:sync-groups, reminders:send, audit:report, demo:seed, app:upgrade
 resources/views       Blade-Oberfläche, eine Stylesheet-Datei unter public/css/app.css
@@ -295,3 +354,10 @@ Siehe [CONTRIBUTING.md](CONTRIBUTING.md). Sicherheitslücken bitte nicht
 Ihr dürft CrewGate frei nutzen, verändern und weitergeben. Wer eine
 **veränderte** Fassung als Webdienst für andere betreibt, muss deren Nutzern den
 Quellcode dieser Fassung anbieten.
+
+**Fremde Bestandteile** stehen mit ihren Lizenzen in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), darunter die Schrift der Oberfläche:
+[Inter](https://github.com/rsms/inter) © The Inter Project Authors,
+[SIL OFL 1.1](https://openfontlicense.org).
+
+© 2026 Steffen Mai

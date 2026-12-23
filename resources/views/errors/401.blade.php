@@ -1,5 +1,5 @@
 @extends('errors.layout')
-@section('symbol', '🔑')
+@section('symbol', 'key')
 @section('code', '401')
 @section('title', __('Bitte melden Sie sich an'))
 @section('text', __('Diese Seite ist nur nach der Anmeldung erreichbar.'))

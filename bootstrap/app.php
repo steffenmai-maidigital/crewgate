@@ -64,6 +64,13 @@ return Application::configure(basePath: dirname(__DIR__))
         // Fehlernummer in jeden Protokolleintrag; dieselbe zeigt die Fehlerseite (Standard 03)
         // Error reference in every log entry; the error page shows the same one (Standard 03)
         $exceptions->context(fn () => ['reference' => \App\Support\ErrorPage::reference()]);
+        // Zugangsdaten nach einem Eingabefehler nicht in der Sitzung ablegen
+        // Do not keep credentials in the session after an input error
+        $exceptions->dontFlash(['current', 'smtp_password', 'ldap_bind_password', 'api_token']);
+        // API: unbekannte Nummer ohne Namen der internen Klasse
+        // API: unknown number without the name of the internal class
+        $exceptions->render(fn (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, Request $request) => $request->is('api/*')
+            ? response()->json(['message' => 'Nicht gefunden. / Not found.'], 404) : null);
         // API: Fehler immer als JSON (422 mit Fehlern je Feld), auch ohne „Accept: application/json“
         // API: errors always as JSON (422 with errors per field), even without "Accept: application/json"
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*') || $request->expectsJson());

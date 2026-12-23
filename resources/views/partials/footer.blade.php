@@ -9,10 +9,10 @@
     @if($footerText)<div>{{ $footerText }}</div>@endif
     <div>
         {{ \App\Support\ProductInfo::name() }} {{ \App\Support\ProductInfo::edition() }} {{ config('version.number') }}
-        · @if($source)<a href="{{ $source }}" target="_blank" rel="noopener">{{ __('freie Software (AGPL-3.0)') }}</a>@else{{ __('freie Software (AGPL-3.0)') }}@endif
-        @if($signedIn ?? false) · <a href="{{ route('help') }}">❓ {{ __('Hilfe') }}</a>@endif
+        <span class="dot">·</span> @if($source)<a href="{{ $source }}" target="_blank" rel="noopener">{{ __('freie Software (AGPL-3.0)') }}</a>@else{{ __('freie Software (AGPL-3.0)') }}@endif
+        @if($signedIn ?? false) <span class="dot">·</span> <a href="{{ route('help') }}">{{ __('Hilfe') }}</a>@endif
         @foreach(\App\Support\LegalPages::links() as $r)
-            · <a href="{{ $r['url'] }}" @if($r['external']) target="_blank" rel="noopener" @endif>{{ $r['title'] }}</a>
+            <span class="dot">·</span> <a href="{{ $r['url'] }}" @if($r['external']) target="_blank" rel="noopener" @endif>{{ $r['title'] }}</a>
         @endforeach
     </div>
     <div class="maker">

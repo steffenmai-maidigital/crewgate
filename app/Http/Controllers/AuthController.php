@@ -23,8 +23,14 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 class AuthController extends Controller
 {
-    public function showLogin()
+    public function showLogin(Request $request)
     {
+        // Schon angemeldet: gleich zur Übersicht (sie prüft Sperre und Pflichten selbst)
+        // Already signed in: straight to the overview (it checks locks and duties itself)
+        if ($request->session()->has('ldap_user')) {
+            return redirect()->route('dashboard');
+        }
+
         return view('auth.login', ['directory' => Directory::enabled()]);
     }
 
@@ -40,7 +46,9 @@ class AuthController extends Controller
         // IP-Adresse: 10 Fehlversuche → 30 Minuten gesperrt (Standard 06)
         // Throttle password guessing per username, independent of the
         // IP address: 10 failed attempts → locked for 30 minutes (Standard 06)
-        $throttle = 'sign-in:' . $name;
+        // Jede Schreibweise eines Verzeichniskontos zählt auf denselben Schlüssel
+        // Every spelling of a directory account counts towards the same key
+        $throttle = User::signInThrottle($name);
         if (RateLimiter::tooManyAttempts($throttle, 10)) {
             $minutes = (int) ceil(RateLimiter::availableIn($throttle) / 60);
 
@@ -66,6 +74,10 @@ class AuthController extends Controller
             // Directory (Active Directory / LDAP)
             $directory = Directory::fromSettings();
             if (! $directory) {
+                // Gleiche Rechenzeit wie bei einem vorhandenen Konto, sonst verriete die Antwortzeit den Namen
+                // Same computing time as for an existing account, otherwise the response time would reveal the name
+                Hash::make($data['password']);
+
                 return $fail(__('Benutzername oder Passwort falsch.'));
             }
             try {
@@ -166,6 +178,7 @@ class AuthController extends Controller
         $request->session()->regenerate();
         $request->session()->put('ldap_user', $user->sessionData($groups) + [
             'mfa'         => $policy,
+            'signed_in_at' => now()->timestamp,
             // Pflicht ohne eingerichteten zweiten Faktor: erst einrichten (Middleware)
             // Mandatory without a second factor set up: set it up first (middleware)
             'mfa_pending' => $policy === Mfa::REQUIRED && ! $user->hasTwoFactor(),

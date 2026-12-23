@@ -10,7 +10,7 @@ class MailLogController extends Controller
 {
     public function index(Request $request)
     {
-        $logs = MailLog::orderByDesc('created_at')->paginate(30)->withQueryString();
+        $logs = MailLog::orderByDesc('id')->paginate(30)->withQueryString();
 
         return view('admin.maillog', ['logs' => $logs]);
     }

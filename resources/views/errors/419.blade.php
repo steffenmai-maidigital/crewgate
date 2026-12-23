@@ -1,5 +1,5 @@
 @extends('errors.layout')
-@section('symbol', '⏰')
+@section('symbol', 'clock')
 @section('code', '419')
 @section('title', __('Die Sitzung ist abgelaufen'))
 @section('text', __('Sie waren eine Weile nicht aktiv. Aus Sicherheitsgründen wurde das Formular nicht verarbeitet.'))

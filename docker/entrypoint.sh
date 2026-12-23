@@ -85,6 +85,10 @@ fi
 permissions() {
     chown -R www-data:www-data storage bootstrap/cache public/uploads "$DATA_DIR" "$BACKUP_DIR" 2>/dev/null || true
     chmod -R ug+rwX storage bootstrap/cache public/uploads "$DATA_DIR" "$BACKUP_DIR" 2>/dev/null || true
+    # Datenbank, Schlüssel und Sicherungen nie für andere lesbar, auch nicht aus älteren Versionen
+    # Database, key and backups never readable by others, not even from older versions
+    chmod -R o-rwx "$DATA_DIR" 2>/dev/null || true
+    find "$BACKUP_DIR" -type f -exec chmod o-rwx {} + 2>/dev/null || true
 }
 
 if [ "${SKIP_SETUP:-0}" = "1" ]; then

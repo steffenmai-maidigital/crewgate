@@ -7,11 +7,14 @@ use App\Models\ActivityLog;
 use App\Models\MailLog;
 use App\Models\Setting;
 use App\Services\MailerService;
+use App\Services\MailService;
 use App\Support\Directory;
+use App\Support\SvgLogo;
 use App\Support\LegalPages;
 use App\Support\Mfa;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class SettingController extends Controller
 {
@@ -38,23 +41,30 @@ class SettingController extends Controller
 
     /**
      * Gruppen im Verzeichnis (DN oder Name, mfa_required_groups eine je Zeile):
-     * nach Directory::save() eindeutig zum DN aufgelöst gespeichert
+     * vor dem Speichern eindeutig zum DN aufgelöst (resolveGroups)
      *
      * Directory groups (DN or name, mfa_required_groups one per line):
-     * stored after Directory::save(), resolved unambiguously to their DN
+     * resolved unambiguously to their DN before saving (resolveGroups)
      */
     private const GROUP_KEYS = ['ad_group_hr', 'ad_group_create', 'ad_group_admin', 'ad_group_auditor', 'mfa_required_groups'];
 
-    public function index()
+    public function index(Request $request)
     {
         $settings = [];
+        // Nach einem Fehler in diesem Formular die Eingaben, sonst die gespeicherten Werte
+        // (nicht nach einem Fehler der Testmail); nie das Mail-Passwort
+        // After an error in this form the entries, otherwise the stored values
+        // (not after an error of the test mail); never the mail password
+        $submitted = $request->session()->hasOldInput('smtp_encryption');
         foreach ([...self::KEYS, 'brand_logo_path'] as $key) {
-            $settings[$key] = Setting::get($key);
+            $settings[$key] = $submitted && $key !== 'brand_logo_path' ? $request->old($key, $key === 'api_token' ? Setting::get($key) : null) : Setting::get($key);
         }
+        unset($settings['smtp_password']);
 
         return view('admin.settings', [
             'settings'    => $settings,
             'directory'   => Directory::settings(),
+            'submitted'   => $submitted,
             'demo'        => (bool) config('demo.enabled'),
         ]);
     }
@@ -86,7 +96,7 @@ class SettingController extends Controller
             'brand_footer_text' => ['nullable', 'string', 'max:255'],
             // SVG ausdrücklich erlauben (Laravel lässt es sonst nicht als Bild gelten)
             // allow SVG explicitly (otherwise Laravel does not accept it as an image)
-            'logo' => ['nullable', 'image:allow_svg', 'mimes:png,jpg,jpeg,svg,webp', 'max:2048'],
+            'logo' => ['nullable', 'image:allow_svg', 'mimes:png,jpg,jpeg,svg,webp', 'max:2048', SvgLogo::rule()],
             'license_company' => ['nullable', 'string', 'max:150'],
             'license_key' => ['nullable', 'string', 'max:20'],
             'portal_url' => ['nullable', 'url', 'max:255'],
@@ -114,21 +124,12 @@ class SettingController extends Controller
             'logo' => __('Firmenlogo'),
         ]);
 
-        // SVG-Logo nur ohne Skripte, Ereignisse und eingebettete Inhalte
-        // SVG logo only without scripts, event handlers and embedded content
-        if ($request->hasFile('logo') && $request->file('logo')->guessExtension() === 'svg'
-            && ! self::svgIsPlain((string) file_get_contents($request->file('logo')->getRealPath()))) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'logo' => __('Das SVG-Logo enthält Skripte, Verweise oder eingebettete Inhalte. Bitte ein einfaches SVG oder ein PNG verwenden.'),
-            ]);
-        }
-
         // Lizenzschlüssel nur nach Schema akzeptieren (1|2 + 8x Kundennr. +
         // JJMMTT Supportende + 5-stellige Anzahl)
         // Only accept licence keys matching the schema (1|2 + 8x customer no. +
         // YYMMDD end of support + 5-digit count)
         if (filled($data['license_key'] ?? null) && ! \App\Services\LicenseService::parse($data['license_key'])) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
+            throw ValidationException::withMessages([
                 'license_key' => __('Der Lizenzschlüssel entspricht nicht dem Schema: Stelle 1 = 1 (Standard) oder 2 (Enterprise), Stellen 2–9 Kundennummer (Buchstaben/Zahlen), Stellen 10–15 Support-Ende als JJMMTT, Stellen 16–20 Lizenzanzahl.'),
             ]);
         }
@@ -136,64 +137,54 @@ class SettingController extends Controller
         // Verzeichnis einschalten geht nur mit Server und Suchbasis
         // Switching the directory on only works with server and search base
         if ($request->boolean('ldap_enabled') && (blank($data['ldap_host'] ?? null) || blank($data['ldap_base_dn'] ?? null))) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
+            throw ValidationException::withMessages([
                 'ldap_host' => __('Zum Einschalten der Verzeichnis-Anmeldung bitte Server und Suchbasis eintragen.'),
             ]);
         }
-
-        // Impressum und Datenschutz (Standard 03)
-        // Imprint and privacy policy (Standard 03)
-        LegalPages::save($request);
 
         $data['retention_enabled'] = $request->boolean('retention_enabled') ? '1' : '0';
         $data['reminder_roles_enabled'] = $request->boolean('reminder_roles_enabled') ? '1' : '0';
         $data['audit_report_enabled'] = $request->boolean('audit_report_enabled') ? '1' : '0';
 
-        // Ändern sich Server, Port, Verschlüsselung oder Benutzer des Mailservers und kommt
-        // kein neues Passwort, gilt das alte nicht mehr – sonst ginge es beim Testmail an
-        // einen womöglich fremden Server (wie Directory::save)
-        // If host, port, encryption or user of the mail server change and no new password
-        // comes, the old one no longer applies – otherwise the test mail would send it to a
-        // possibly foreign server (like Directory::save)
-        $smtpMoved = false;
-        foreach (['smtp_host', 'smtp_port', 'smtp_encryption', 'smtp_username'] as $key) {
-            if (trim((string) ($data[$key] ?? '')) !== trim((string) Setting::get($key, ''))) {
-                $smtpMoved = true;
+        // Ein Farbfeld schickt immer einen Wert mit. Die Produktfarbe zählt als „nichts gewählt“,
+        // sonst fröre schon das erste Speichern sie ein, und der Dunkelmodus verlöre seine eigene Abstufung
+        // A colour field always sends a value. The product colour counts as "nothing chosen", otherwise
+        // the first save would freeze it, and dark mode would lose its own shade
+        foreach (config('product.colors') as $key => $default) {
+            if (strcasecmp((string) ($data[$key] ?? ''), $default) === 0) {
+                $data[$key] = null;
             }
         }
 
-        foreach (self::KEYS as $key) {
-            if (in_array($key, self::GROUP_KEYS, true)) {
-                continue;   // unten nach dem Verzeichnis / below, after the directory
-            }
-            // Leeres Passwortfeld = altes Passwort behalten (außer der Server hat sich geändert)
-            // Empty password field = keep the old password (unless the server changed)
-            if ($key === 'smtp_password' && blank($data[$key] ?? null)) {
-                if ($smtpMoved) {
-                    Setting::set($key, null);
+        // Gruppennamen mit den neuen Verbindungsdaten zum DN auflösen; ein Name, den es
+        // mehrfach gibt, ist ein Fehler am Feld. Das fragt das Verzeichnis und läuft
+        // deshalb vor der Transaktion: Ein Server, der nicht antwortet, hielte sonst die
+        // Datenbank für alle anderen gesperrt.
+        // Resolve group names to their DN with the new connection settings; a name that
+        // exists more than once is an error on the field. This asks the directory and
+        // therefore runs before the transaction: a server that does not answer would
+        // otherwise lock the database for everyone else.
+        $directory = $request->only(Directory::KEYS) + ['ldap_enabled' => $request->boolean('ldap_enabled'), 'ldap_certificate' => $request->boolean('ldap_certificate')];
+        $data = array_merge($data, $this->resolveGroups($data, $directory));
+
+        // Alles oder nichts: Scheitert eine Prüfung, bleibt keine Änderung gespeichert
+        // All or nothing: if a check fails, no change stays saved
+        DB::transaction(function () use ($request, $data, $directory) {
+            // Impressum und Datenschutz (Standard 03)
+            // Imprint and privacy policy (Standard 03)
+            LegalPages::save($request);
+            $this->saveMailServer($data);
+
+            foreach (self::KEYS as $key) {
+                if ($key !== 'smtp_password') {
+                    Setting::set($key, filled($data[$key] ?? null) ? (string) $data[$key] : null);
                 }
-                continue;
             }
-            Setting::set($key, $data[$key] ?? null);
-        }
 
-        // Anmeldung über das Verzeichnis (Standard 09)
-        // Sign-in via the directory (Standard 09)
-        Directory::save($request->only(Directory::KEYS) + ['ldap_enabled' => $request->boolean('ldap_enabled'), 'ldap_certificate' => $request->boolean('ldap_certificate')]);
-
-        // Gruppennamen mit den neuen Verbindungsdaten zum DN auflösen; ein Name,
-        // den es mehrfach gibt, wird nicht gespeichert (alter Wert bleibt, Fehler am Feld)
-        // Resolve group names to their DN with the new connection settings; a name
-        // that exists more than once is not stored (the old value stays, error on the field)
-        $groupErrors = [];
-        foreach (self::GROUP_KEYS as $key) {
-            $group = Directory::resolveGroups($data[$key] ?? null);
-            if ($group['error']) {
-                $groupErrors[$key] = $group['error'];
-                continue;
-            }
-            Setting::set($key, $group['value'] !== '' ? $group['value'] : null);
-        }
+            // Anmeldung über das Verzeichnis (Standard 09)
+            // Sign-in via the directory (Standard 09)
+            Directory::save($directory);
+        });
 
         // Firmenlogo hochladen bzw. entfernen
         // Upload or remove the company logo
@@ -216,12 +207,61 @@ class SettingController extends Controller
             $this->user()['username'] ?? null,
         );
 
-        if ($groupErrors) {
-            return back()->withInput($request->except(['smtp_password', 'ldap_bind_password', 'logo']))->withErrors($groupErrors)
-                ->with('ok', __('Die übrigen Einstellungen sind gespeichert.'));
+        return back()->with('ok', __('Einstellungen gespeichert.'));
+    }
+
+    /**
+     * Gruppennamen zum DN auflösen, mit den Verbindungsdaten aus dem Formular,
+     * aber ohne sie schon zu speichern: Directory::save() läuft kurz in einer
+     * Transaktion, die zurückgenommen wird; die Werte daraus gelten nur für die
+     * Abfrage. Wirft ValidationException, wenn ein Name mehrdeutig ist.
+     *
+     * Resolve group names to their DN with the connection settings from the form,
+     * but without saving them yet: Directory::save() runs briefly in a transaction
+     * that is rolled back; its values only apply to the query. Throws a
+     * ValidationException if a name is ambiguous.
+     */
+    private function resolveGroups(array $data, array $directory): array
+    {
+        $groups = array_filter(array_intersect_key($data, array_flip(self::GROUP_KEYS)), fn ($value) => filled($value));
+        if (! $groups) {
+            return [];
         }
 
-        return back()->with('ok', __('Einstellungen gespeichert.'));
+        DB::beginTransaction();
+        try {
+            Directory::save($directory);
+            $values = Setting::whereIn('key', Directory::KEYS)->pluck('value', 'key')->all();
+        } finally {
+            DB::rollBack();
+        }
+        $resolved = Setting::withValues($values, fn () => array_map([Directory::class, 'resolveGroups'], $groups));
+        if ($errors = array_filter(array_map(fn ($group) => $group['error'], $resolved))) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return array_map(fn ($group) => $group['value'], $resolved);
+    }
+
+    /**
+     * Passwort des Mailservers: leeres Feld = altes behalten, außer Server, Port,
+     * Verschlüsselung oder Benutzer ändern sich. Sonst ginge es mit der Testmail an
+     * einen womöglich fremden Server (wie Directory::save).
+     *
+     * Mail server password: empty field = keep the old one, unless host, port,
+     * encryption or user change. Otherwise the test mail would send it to a possibly
+     * foreign server (like Directory::save).
+     */
+    private function saveMailServer(array $data): void
+    {
+        $moved = collect(['smtp_host', 'smtp_port', 'smtp_encryption', 'smtp_username'])
+            ->contains(fn ($key) => trim((string) ($data[$key] ?? '')) !== trim((string) Setting::get($key, '')));
+
+        if (filled($data['smtp_password'] ?? null)) {
+            MailerService::storePassword($data['smtp_password']);
+        } elseif ($moved) {
+            MailerService::storePassword(null);
+        }
     }
 
     /**
@@ -255,9 +295,7 @@ class SettingController extends Controller
         MailerService::applyDatabaseConfig();
 
         try {
-            Mail::raw('Testnachricht des CrewGate-Portals.', function ($m) use ($request) {
-                $m->to($request->string('to'))->subject('SMTP-Test');
-            });
+            MailService::sendTest((string) $request->string('to'));
         } catch (\Throwable $e) {
             return back()->withErrors(['to' => __('Versand fehlgeschlagen: :fehler', ['fehler' => $e->getMessage()])]);
         }
@@ -265,7 +303,7 @@ class SettingController extends Controller
         MailLog::create([
             'recipient' => (string) $request->string('to'),
             'subject'   => 'SMTP-Test',
-            'body'      => 'Testnachricht des CrewGate-Portals.',
+            'body'      => MailService::TEST_TEXT,
             'status'    => MailLog::STATUS_SENT,
         ]);
 
@@ -303,22 +341,6 @@ class SettingController extends Controller
         abort_unless(in_array($ext, ['png', 'jpg', 'svg', 'webp'], true), 422);
 
         return $ext;
-    }
-
-    /**
-     * Ist das SVG ein reines Bild? Abgelehnt werden Skripte, Ereignis-Attribute
-     * (onload …), javascript:-Adressen, Verweise nach außen (erlaubt: #id und
-     * eingebettete Rasterbilder data:image/…), eingebettetes HTML und
-     * XML-Entitäten.
-     *
-     * Is the SVG a plain image? Refused are scripts, event attributes
-     * (onload …), javascript: addresses, outside references (allowed: #id and
-     * embedded raster images data:image/…), embedded HTML and XML entities.
-     */
-    public static function svgIsPlain(string $svg): bool
-    {
-        return ! preg_match('/<\s*script|<\s*foreignObject|<!ENTITY|\son[a-z]+\s*=|javascript:'
-            . '|href\s*=\s*["\']\s*(?!#|data:image\/(?:png|jpe?g|gif|webp)[;,])|<\s*(?:iframe|embed|object)\b/i', $svg);
     }
 
     private function deleteLogo(): void

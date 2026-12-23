@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Support\Directory;
 use App\Support\Mfa;
 use Closure;
 use Illuminate\Http\Request;
@@ -30,7 +31,9 @@ class EnsureLdapAuthenticated
     {
         $u = $request->session()->get('ldap_user');
         if (! $u) {
-            return redirect()->route('login');
+            // Ziel merken (Lesezeichen, Link): Nach der Anmeldung geht es dort weiter
+            // Remember the target (bookmark, link): it continues there after sign-in
+            return $request->isMethod('GET') && ! $request->expectsJson() ? redirect()->guest(route('login')) : redirect()->route('login');
         }
 
         // Sitzung aus der Zeit vor den englischen Schlüsseln (Standard 10, ohne
@@ -71,6 +74,20 @@ class EnsureLdapAuthenticated
             return redirect()->route('login')
                 ->withErrors(['username' => __('Das Passwort dieses Kontos wurde geändert. Bitte melden Sie sich neu an.')]);
         }
+        // Verzeichniskonto: Anmeldung gilt höchstens 10 Stunden, dann fragt die App das
+        // Verzeichnis neu. Sitzungen von vor dem Update zählen ab jetzt.
+        // Directory account: a sign-in is valid for 10 hours at most, then the app asks the
+        // directory again. Sessions from before the update count from now on.
+        if (! $account->isLocal()) {
+            $u['signed_in_at'] ??= now()->timestamp;
+            if (Directory::sessionOver($request, (int) $u['signed_in_at'])) {
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return redirect()->guest(route('login'))
+                    ->withErrors(['username' => __('Ihre Anmeldung ist nach :hours Stunden abgelaufen. Bitte melden Sie sich neu an.', ['hours' => Directory::SESSION_HOURS])]);
+            }
+        }
         $fresh = array_merge($u, $account->sessionData($u['groups'] ?? []));
         // Zwei-Faktor-Stufe je Anfrage neu: eine neue Pflicht (Richtlinie, Beförderung,
         // zurückgesetzte Einrichtung) gilt sofort, nicht erst bei der nächsten Anmeldung
@@ -78,7 +95,7 @@ class EnsureLdapAuthenticated
         // reset set-up) applies at once, not only at the next sign-in
         $fresh['mfa'] = Mfa::stricter((string) ($u['mfa'] ?? Mfa::OPTIONAL), Mfa::policy($account, $u['groups'] ?? []));
         $fresh['mfa_pending'] = $fresh['mfa'] === Mfa::REQUIRED && ! $account->hasTwoFactor();
-        if ($fresh !== $u) {
+        if ($fresh !== $request->session()->get('ldap_user')) {
             $request->session()->put('ldap_user', $fresh);
             $u = $fresh;
         }

@@ -1,5 +1,5 @@
 @extends('errors.layout')
-@section('symbol', '⚠️')
+@section('symbol', 'alert')
 @section('code', (string) (isset($exception) && method_exists($exception, 'getStatusCode') ? $exception->getStatusCode() : 400))
 @section('title', __('Das hat nicht geklappt'))
 @section('text', __('Die Anfrage konnte nicht ausgeführt werden.'))

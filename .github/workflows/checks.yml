@@ -1,0 +1,44 @@
+# Prüft jeden Pull Request und jeden Stand auf main: Bau, Syntax, Vorlagen,
+# Übersetzungen und ein Start im Demo-Modus. Braucht keine Zugangsdaten und lädt nichts hoch.
+#
+# Checks every pull request and every state of main: build, syntax, templates,
+# translations and a start in demo mode. Needs no credentials and pushes nothing.
+name: Prüfungen
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Übersetzungen – gültiges JSON, gleiche Schlüssel und Platzhalter / translations
+        run: python3 .github/check-translations.py
+
+      - name: Image bauen / build the image
+        run: docker build --pull -t crewgate:check .
+
+      - name: PHP-Syntax und Blade-Vorlagen / PHP syntax and Blade templates
+        run: |
+          docker run --rm --entrypoint sh crewgate:check -c '
+            find app bootstrap config database routes lang -name "*.php" -not -path "bootstrap/cache/*" -print0 | xargs -0 -n1 -P4 php -l > /tmp/lint || { grep -v "^No syntax errors" /tmp/lint; exit 1; }
+            cp .env.example .env 2>/dev/null; php artisan view:cache'
+
+      - name: Smoke-Test im Demo-Modus / smoke test in demo mode
+        run: .github/smoke-test.sh crewgate:check
+
+      - name: Bekannte Schwachstellen in PHP-Paketen / known vulnerabilities in PHP packages
+        run: docker run --rm -e COMPOSER_ALLOW_SUPERUSER=1 --entrypoint composer crewgate:check audit --no-dev

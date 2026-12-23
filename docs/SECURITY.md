@@ -8,7 +8,7 @@
 
 | Ziel | Umsetzung (Kurzfassung) |
 |---|---|
-| Vertraulichkeit | AD-Anmeldung, rollenbasierte Sichtbarkeit bis auf Feldebene, keine Direktlinks in Mails |
+| Vertraulichkeit | Anmeldung mit eigenen Konten oder Verzeichnis, rollenbasierte Sichtbarkeit bis auf Feldebene, keine Direktlinks in Mails |
 | Integrität | append-only-Protokoll mit SHA-256-Hash-Kette, serverseitige Validierung, CSRF-Schutz |
 | Verfügbarkeit | automatische Backups vor Updates, Downgrade-Schutz, Container-Isolation |
 | Nachvollziehbarkeit | lückenloses Protokoll aller Aktionen, Mail-Log mit Volltext, Audit-Berichte |
@@ -31,6 +31,12 @@
   **Fingerabdruck des Passwort-Hashes** (HMAC mit `APP_KEY`). Ändert sich das
   Passwort, enden alle anderen Sitzungen bei der nächsten Anfrage; beim
   eigenen Wechsel bleibt die laufende Sitzung.
+- **Höchstdauer mit Verzeichniskonto:** 10 Stunden ab der Anmeldung
+  (`Directory::SESSION_HOURS`). Eine Sperre im Verzeichnis bemerkt die
+  Anwendung erst bei der nächsten Anmeldung, spätestens also dann. Absenden
+  und Speichern gehen eine Stunde länger, damit ein begonnenes Formular nicht
+  verloren geht. Wer sofort sperren will, sperrt das Konto auch in der
+  Benutzerverwaltung.
 - **Notzugang:** `php artisan crewgate:admin-password [name] [--disable-2fa]`
   per `docker exec`; nur mit Zugriff auf den Docker-Host.
 - **Demo-Modus** (`DEMO_MODE=true`): interne Testkonten, deutlich auf der
@@ -117,13 +123,26 @@ Wesentliche Invarianten:
 ## 6. Protokollierung & Revisionssicherheit
 
 - `activity_logs` ist **append-only**: Anlage, Datenpflege, Quittierungen,
-  Statuswechsel, Mails, Einstellungsänderungen, Exporte und **jede Löschung**
-  (automatisch wie manuell, mit Eckdaten des gelöschten Vorgangs).
+  Statuswechsel, Mails, Anmeldungen, Exporte, Änderungen an Einstellungen,
+  Konten, Rollen, Feldern, Prozessen und Produkten sowie **jede Löschung**
+  (automatisch wie manuell). Einzige Ausnahme ist die Kürzung nach der Löschung
+  eines Vorgangs (siehe 7), und auch sie steht als eigener Eintrag im Protokoll.
 - Jeder Eintrag referenziert den Vorgänger über eine **SHA-256-Hash-Kette**
   → nachträgliche Manipulation ist erkennbar (Manipulationsnachweis im Sinne
-  von ISO/IEC 27001 A.8.15).
+  von ISO/IEC 27001 A.8.15). Vorgänger lesen und Eintrag schreiben geschieht in
+  einer Transaktion, damit gleichzeitige Einträge die Kette nicht gabeln.
+- Name und Einzelheiten gehen nur über einen **Inhalts-Hash mit zufälligem
+  Salt** in die Kette ein. Beim Kürzen verschwinden Inhalt und Salt: Die Kette
+  bleibt prüfbar, aus dem Hash lassen sich die Angaben nicht durch Ausprobieren
+  zurückrechnen.
+- **Hash-Kette prüfen** (Protokoll bzw. `php artisan audit:verify`) unterscheidet
+  unverändert, gekürzt und verändert. Gekürzt gilt nur, was ein Eintrag über die
+  Kürzung mit Nummer und Prüfsumme nennt. Grenze: Wer Schreibzugriff auf die
+  Datenbankdatei hat, kann die ganze Kette neu berechnen; dagegen hilft ein
+  regelmäßiger Export außerhalb des Servers.
 - **Mail-Log** speichert jede ausgehende Mail mit Volltext und Status –
-  nur für Administratoren einsehbar.
+  nur für Administratoren einsehbar; nach der Löschung des Vorgangs ohne
+  Empfänger, Betreff und Text.
 - **Audit-Bericht** (PDF) mit Export-Zeitstempel und Exporteur; optional
   monatlich automatisch an die Auditoren-Gruppe.
 
@@ -131,12 +150,22 @@ Wesentliche Invarianten:
 
 - **Datensparsamkeit**: erfasst wird nur, was die konfigurierten Felder
   vorgeben; Mails transportieren nur rollenbezogen sichtbare Daten.
-- **Aufbewahrung & Löschung**: abgeschlossene (und abgebrochene) Vorgänge
+- **Aufbewahrung & Löschung**: abgeschlossene und abgebrochene Vorgänge
   werden nach konfigurierbarer Frist (1–120 Monate) automatisch gelöscht;
-  HR kann manuell löschen. Gelöscht wird vollständig (Werte, Quittierungen);
-  erhalten bleibt nur der Lösch-Protokolleintrag mit Eckdaten.
-- **Backups** (`/data/backups/`) enthalten Personaldaten → unterliegen
-  denselben Zugriffsregeln wie das Volume (nur Host-Root/Docker).
+  HR kann manuell löschen. Es verschwinden Werte, Notizen und Quittierungen und
+  in Protokoll und Mail-Log Name, Feldwerte, Empfänger, Betreff und Text. Es
+  bleiben je Protokolleintrag Zeitpunkt, handelnder Benutzer, Aktion und
+  Vorgangsnummer sowie je Löschung Prozess, Status, Datum und Anzahl. SQLite
+  überschreibt den frei gewordenen Platz (`secure_delete`).
+- Nicht erfasst sind versendete E-Mails in den Postfächern, heruntergeladene
+  Exporte und Sicherungen: die nächtlichen enthalten die Angaben bis zum Ende von
+  `BACKUP_KEEP_DAYS`, Dateien in `backups/manual` und die letzten 10
+  Datenbankkopien vor Updates (`/data/backups/`), bis man sie löscht.
+- **Sicherungen** enthalten Personaldaten → unterliegen denselben
+  Zugriffsregeln wie das Volume (nur Host-Root/Docker).
+- **Kollegen derselben Abteilung** (Feld „Abteilung“ im Verzeichnis bzw. Konto)
+  sehen von einem Vorgang Name, Prozess, Datum und Stand, auch bei einem
+  Austritt. Das sollte bekannt sein, bevor man Austritte über CrewGate führt.
 - **TEST_MODE** kennzeichnet Nicht-Produktivsysteme unübersehbar (Banner,
   Exporte) und verhindert Verwechslungen.
 
@@ -146,9 +175,10 @@ Wesentliche Invarianten:
   hinter dem Proxy korrekte https-URLs (TrustProxies + `forceScheme`, wenn
   `APP_URL` mit https beginnt). `TRUSTED_PROXIES` kann auf die Proxy-IP
   eingeschränkt werden.
-- **SMTP**: STARTTLS oder SMTPS aus den Einstellungen; Passwort wird nie in
-  der Oberfläche wieder ausgegeben (leer lassen = unverändert).
-- **LDAP**: LDAPS empfohlen (Konfiguration über .env).
+- **SMTP**: STARTTLS (verbindlich: ohne Verschlüsselung kein Versand) oder SMTPS
+  aus den Einstellungen; das Passwort liegt mit dem `APP_KEY` verschlüsselt in der
+  Datenbank und erscheint nie in der Oberfläche (leer lassen = unverändert).
+- **LDAP**: LDAPS empfohlen (Einstellungen → Anmeldung).
 
 ## 8b. Sicherheits-Header und Anmeldung
 
@@ -159,7 +189,11 @@ Wesentliche Invarianten:
   `Secure` (Middleware `SecurityHeaders`).
 - **Bremse gegen Passwort-Raten:** höchstens 10 Anmeldeversuche je Minute und
   Adresse; nach 10 Fehlversuchen für einen Benutzernamen ist dieser 30 Minuten
-  gesperrt – unabhängig von der Adresse.
+  gesperrt – unabhängig von der Adresse und von der Schreibweise
+  (`FIRMA\name`, `name@firma.de`). Unbekannte Namen kosten dieselbe Rechenzeit
+  wie vorhandene.
+- Ein eingerichteter zweiter Faktor lässt sich nur nach dem Ausschalten
+  ersetzen, nicht über eine zweite offene Sitzung.
 - **Proxy-Angaben** (`X-Forwarded-*`) werden standardmäßig nur aus internen
   Netzen geglaubt (`TRUSTED_PROXIES`), damit niemand eine falsche
   Absender-Adresse vortäuschen kann.
@@ -183,8 +217,8 @@ Wesentliche Invarianten:
   Ausdruck (ReDoS) ergibt eine Feldmeldung statt langer Rechenzeit
 - Empfehlung: nur über TLS verwenden; am Reverse Proxy den Pfad `/api/`
   bei Bedarf auf interne Netze beschränken
-- **CSV-Import** (HR-Oberfläche): Datei-Typ- und Größenprüfung, zeilenweise
-  Validierung mit Fehlerbericht statt Abbruch, jede Anlage protokolliert
+- **CSV-Import** (HR-Oberfläche): Datei-Typ- und Größenprüfung, je Zeile dieselbe
+  Validierung wie im Formular, jede Anlage protokolliert
 
 ## 9. Betriebssicherheit (Container & Updates)
 
@@ -207,6 +241,7 @@ Wesentliche Invarianten:
 | SQLite unverschlüsselt | Bei erhöhtem Schutzbedarf: verschlüsseltes Dateisystem/Volume auf dem Host |
 | Passwort-Raten | Eingebaut: 10 Versuche je Minute und Adresse sowie 10 Fehlversuche je Benutzername → 30 Minuten Sperre. Zusätzlich Kontosperrung im AD nutzen |
 | Öffentliche Erreichbarkeit | Portal nur intern bzw. per VPN exponieren; am Proxy TLS erzwingen und HTTP→HTTPS umleiten |
+| Anwendungsprotokoll | Fehlermeldungen der Datenbank enthalten keine Werte; Fehler des Mailservers können Adressen nennen. Aufbewahrung 30 Tage |
 | .env/Compose | Nicht in Backups mit weitem Leserkreis aufnehmen; Dateirechte restriktiv |
 | Sicherungen | Enthalten Personaldaten und `.app_key`: Ordner `backups` nur für Administratoren, Auslagerung verschlüsselt |
 | Updates | Regelmäßig einspielen; Changelog und „Zuletzt aktualisiert" unter Hilfe prüfen |

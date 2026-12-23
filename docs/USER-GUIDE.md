@@ -51,30 +51,42 @@ Verzeichnis, nicht hier.
 
 ### Sprache umschalten
 
-Oben rechts finden Sie den **Sprachumschalter** mit deutscher und britischer
-Flagge. Beim ersten Aufruf wählt das Portal die Sprache automatisch anhand
-Ihrer Browsersprache (Deutsch, wenn erkannt – sonst Englisch). Ihre Auswahl
-bleibt für die Sitzung erhalten.
+Oben rechts finden Sie den **Sprachumschalter** (DE oder EN), am Telefon unter
+**Menü**. Beim ersten Aufruf wählt das Portal die bevorzugte Sprache Ihres
+Browsers (Deutsch oder Englisch, sonst Englisch). Ihre Auswahl bleibt für die
+Sitzung erhalten.
 
 ### Hell/Dunkel
 
-Der Schalter **◐** oben rechts wechselt zwischen hellem und dunklem Design.
+Der halb gefüllte Kreis oben rechts wechselt zwischen hellem und dunklem Design,
+am Telefon steht er unter **Menü**.
 
 ---
 
 ## 3. Die Übersicht (Startseite)
 
-Ganz oben sehen Sie drei Kennzahlen zu den für Sie sichtbaren Vorgängen:
+Oben steht, was Sie jetzt tun können:
 
-| Kennzahl | Bedeutung |
+- **Zu erledigen** – Ihre Aufgaben, das Dringendste zuerst: Angaben pflegen
+  (Vorgesetzte), Erhalt quittieren (Abteilungen), abschließen (HR). Der Knopf in
+  der Zeile führt direkt zum nächsten Schritt.
+- **Offene Vorgänge** (HR), **Ihre Vorgänge** (als Vorgesetzter eingetragen oder
+  selbst angelegt) und die übrigen Vorgänge Ihrer Abteilung. Die Spalte
+  **Liegt bei** nennt, wer gerade an der Reihe ist; die kleinen Kästchen davor
+  zeigen, wie weit der Vorgang ist.
+- **Abgeschlossene Vorgänge** und **So läuft ein Vorgang** sind zugeklappt. Ein
+  Klick öffnet sie.
+
+Ist eine **Frist** überschritten, steht sie rot in der Zeile („2 Tage
+überfällig“), und neben der Überschrift erscheint, wie viele Vorgänge es betrifft.
+
+Die Zahlen unter der Überschrift zählen die für Sie sichtbaren Vorgänge:
+
+| Zahl | Bedeutung |
 |---|---|
-| **Offen (in Vorbereitung)** | HR hat angelegt, der Vorgesetzte pflegt noch die Daten |
-| **In Bearbeitung** | Abgesendet – die Abteilungen quittieren bzw. HR schließt ab |
-| **Abgeschlossen** | Fertig bearbeitet, Aufbewahrungsfrist läuft |
-
-Darunter folgen – je nach Ihrer Rolle – Ihre Aufgabenliste, die Vorgänge Ihrer
-Abteilung und (für HR) die getrennten Listen *Offene Vorgänge* und
-*Abgeschlossene Vorgänge*.
+| **in Vorbereitung** | HR hat angelegt, der Vorgesetzte pflegt noch die Daten |
+| **in Bearbeitung** | Abgesendet – die Abteilungen quittieren bzw. HR schließt ab |
+| **abgeschlossen** | Fertig bearbeitet, Aufbewahrungsfrist läuft |
 
 Der Status eines Vorgangs wird immer als farbige Plakette angezeigt:
 *in Vorbereitung*, *in Bearbeitung*, *wartet auf HR-Abschluss*,
@@ -92,7 +104,9 @@ Der Status eines Vorgangs wird immer als farbige Plakette angezeigt:
    **Suchen** klicken. Das Portal liest Namen und **Abteilung** aus dem
    Verzeichnis (z. B. Active Directory) oder aus dem CrewGate-Konto des
    Vorgesetzten – die Abteilung bestimmt, wo der Mitarbeiter arbeiten wird.
-   Nur der hier eingetragene Vorgesetzte pflegt später die Vorbereitung.
+   Nur der hier eingetragene Vorgesetzte pflegt später die Vorbereitung. Findet
+   CrewGate kein eindeutiges Konto oder keine E-Mail-Adresse, entsteht der
+   Vorgang trotzdem, und ein gelber Hinweis nennt, was zu tun ist.
 4. Die zusätzlichen **Anlage-Felder** ausfüllen (z. B. Stellenbezeichnung,
    Beschäftigungsart, Personalnummer). Welche Felder das sind, legt die
    Administration fest.
@@ -105,28 +119,32 @@ Der Status eines Vorgangs wird immer als farbige Plakette angezeigt:
 
 ### 4.2 Den Fortschritt verfolgen
 
-In der Liste **Offene Vorgänge (HR)** sehen Sie in der Spalte
-**Ausstehende Quittierungen** genau, welche Abteilung ihre Informationen noch
-nicht quittiert hat. Steht dort **alle quittiert**, sind alle Fachabteilungen
-fertig und der Vorgang wartet auf Sie.
+In der Liste **Offene Vorgänge** sehen Sie in der Spalte **Liegt bei**, wer noch
+an der Reihe ist: der Vorgesetzte oder die Abteilungen, die noch nicht quittiert
+haben. Haben alle quittiert, wandert der Vorgang nach oben zu **Zu erledigen**
+und wartet auf Sie. Wer wann quittiert hat, steht auf dem **Laufzettel** des
+Vorgangs.
 
 ### 4.3 Vorgang abschließen
 
-Sobald der Status **wartet auf HR-Abschluss** lautet, erscheint in der Liste
-(und auf der Vorgangsseite) der Button **Abschließen**. Mit dem Klick
-quittieren Sie abschließend: Der Vorgang wechselt auf *abgeschlossen*, das
+Haben alle Abteilungen quittiert, steht der Vorgang unter **Zu erledigen** mit
+dem Knopf **Abschließen**; auf der Vorgangsseite heißt er **Vorgang
+abschließen**. Mit dem Klick quittieren Sie abschließend: Der Vorgang wechselt auf *abgeschlossen*, das
 Abschlussdatum wird festgehalten und ab diesem Zeitpunkt läuft die
 Aufbewahrungsfrist, nach der der Vorgang automatisch gelöscht wird.
 
 ### 4.4 Vorgang abbrechen oder löschen
 
-Auf der Vorgangsseite stehen HR zwei weitere Aktionen zur Verfügung:
+Unten auf der Vorgangsseite, unter **Vorgang beenden**, stehen HR zwei weitere
+Aktionen zur Verfügung:
 
-- **Vorgang abbrechen** – z. B. wenn die Einstellung platzt. Der Workflow
-  stoppt, der Vorgang bleibt mit dem Status *abgebrochen* sichtbar.
-- **Vorgang löschen** – entfernt den Vorgang und alle erfassten Daten
-  endgültig. Die Löschung selbst wird revisionssicher im Protokoll festgehalten
-  (wer, wann, welcher Mitarbeiter, wie viele Datensätze).
+- **Vorgang abbrechen** – z. B. wenn die Einstellung nicht zustande kommt. Der
+  Workflow stoppt, der Vorgesetzte bekommt eine E-Mail, die Abteilungen nicht. Der
+  Vorgang bleibt mit dem Status *abgebrochen* sichtbar, bis die
+  Aufbewahrungsfrist abläuft.
+- **Vorgang löschen** – entfernt den Vorgang endgültig, auch seine Angaben in
+  Protokoll und Mail-Log. Im Protokoll bleibt, wer wann welche Vorgangsnummer
+  gelöscht hat, ohne Namen.
 
 Beide Aktionen fragen vorher noch einmal nach.
 
@@ -138,12 +156,11 @@ Beide Aktionen fragen vorher noch einmal nach.
 
 Sobald HR einen Vorgang für Ihren neuen Mitarbeiter angelegt hat, erhalten Sie
 eine E-Mail mit einer kurzen Beschreibung und dem Link zum Portal. Melden Sie
-sich dort mit Ihrem Windows-Konto an – der Vorgang erscheint in der Übersicht
-unter **Vorgänge in Ihrer Abteilung**.
+sich dort an – der Vorgang steht in der Übersicht unter **Zu erledigen**.
 
 ### 5.2 Angaben pflegen
 
-Öffnen Sie den Vorgang. Im Bereich **Vorbereitung: Angaben für die Abteilungen
+Klicken Sie auf **Angaben pflegen**. Im Bereich **Angaben für die Abteilungen
 pflegen** finden Sie alle Felder – nach Abteilung gruppiert, z. B.:
 
 - **IT**: Gerätetyp, benötigte Software, gewünschter Benutzername
@@ -154,20 +171,21 @@ Zwei Schaltflächen stehen bereit:
 
 | Schaltfläche | Wirkung |
 |---|---|
-| **Zwischenspeichern** | Speichert den aktuellen Stand. Pflichtfelder dürfen noch leer sein. Sie können jederzeit weiterarbeiten. |
-| **Absenden & Workflow starten** | Prüft alle Pflichtfelder und benachrichtigt anschließend **alle Abteilungen gleichzeitig** per E-Mail. |
+| **Zwischenspeichern** | Speichert den aktuellen Stand, auch geleerte Felder und entfernte Haken. Pflichtfelder dürfen noch leer sein. Sie können jederzeit weiterarbeiten. |
+| **An die Abteilungen absenden** | Prüft alle Pflichtfelder und benachrichtigt anschließend **alle Abteilungen gleichzeitig** per E-Mail. |
 
 Fehlt beim Absenden ein Pflichtfeld, erscheint oben eine rote Meldung mit den
-betroffenen Feldern – der Vorgang wird dann **nicht** abgesendet.
+betroffenen Feldern – der Vorgang wird dann **nicht** abgesendet. Bekommt eine
+Abteilung keine E-Mail (keine Adresse hinterlegt oder Mailserver nicht
+erreichbar), nennt ein gelber Hinweis sie; bitte dann selbst informieren.
 
 > Mit dem Absenden geben Sie die Angaben frei. Danach quittieren die
 > Abteilungen; Änderungen sind ab diesem Punkt Sache der jeweiligen Abteilung.
 
 ### 5.3 Danach
 
-Im Bereich **Vorgänge in Ihrer Abteilung** verfolgen Sie den Stand:
-Die Spalte *Ausstehende Quittierungen* zeigt, welche Abteilung noch nicht
-bestätigt hat.
+Unter **Ihre Vorgänge** verfolgen Sie den Stand: Die Spalte **Liegt bei** zeigt,
+welche Abteilung noch nicht quittiert hat.
 
 ---
 
@@ -175,7 +193,7 @@ bestätigt hat.
 
 ### 6.1 Die Benachrichtigung
 
-Ihre Abteilung erhält eine **Text-E-Mail** an die zentrale Adresse der Rolle.
+Ihre Abteilung erhält eine **E-Mail** an die zentrale Adresse der Rolle.
 Darin stehen bereits alle für Sie relevanten Angaben – Ihre eigenen Felder und
 zusätzlich die Daten, die für Ihre Rolle freigegeben wurden (z. B. sieht die IT
 die Bestellung des Einkaufs). Die Mail ist zweisprachig: erst der deutsche,
@@ -183,17 +201,14 @@ darunter der englische Text.
 
 ### 6.2 Erhalt quittieren
 
-Auf der Startseite erscheint der Vorgang unter **Aufgaben für Ihre
-Abteilung**. Die Spalte **Ihre Daten** zeigt:
+Auf der Startseite erscheint der Vorgang unter **Zu erledigen**. Es gibt zwei
+Wege:
 
-- **ausgefüllt** – alle Pflichtangaben für Ihre Abteilung liegen vor
-- **unvollständig** – es fehlt noch etwas
-
-Es gibt zwei Wege:
-
-1. **Direkt in der Liste**: Steht dort *ausgefüllt*, klicken Sie einfach auf
-   **Erhalt quittieren**. Die vorliegenden Daten werden unverändert übernommen.
-2. **Im Vorgang**: Klicken Sie auf **Öffnen**. Dort können Sie die Angaben
+1. **Direkt in der Liste**: Liegen alle Pflichtangaben für Ihre Abteilung vor,
+   klicken Sie auf **Erhalt quittieren**. Die vorliegenden Daten werden
+   unverändert übernommen. Fehlt noch etwas, heißt der Knopf **Angaben
+   ergänzen** und öffnet den Vorgang.
+2. **Im Vorgang**: Klicken Sie auf den Namen. Dort können Sie die Angaben
    Ihrer Abteilung prüfen, ergänzen oder korrigieren und dann auf
    **Speichern & Erhalt quittieren** klicken.
 
@@ -201,7 +216,8 @@ Jede Abteilung quittiert **unabhängig** von den anderen – es gibt keine
 Wartezeit und keine Reihenfolge. Sobald alle quittiert haben, wandert der
 Vorgang automatisch zu HR.
 
-> Quittieren kann nur, wer Mitglied der entsprechenden AD-Gruppe ist. Fehlen
+> Quittieren kann nur, wer zur Abteilung gehört (Gruppe im Verzeichnis oder
+> Zuordnung unter **Benutzer**). Fehlen
 > Pflichtangaben, weist das Portal Sie mit einer Meldung darauf hin, welche.
 
 ---
@@ -211,12 +227,15 @@ Vorgang automatisch zu HR.
 Der Menüpunkt **Protokoll** zeigt lückenlos jede Aktion: Anlage, ausgefüllte
 Felder, Quittierungen, versendete E-Mails, Änderungen an Einstellungen,
 Löschungen. Die Einträge sind fortlaufend über eine SHA-256-Hash-Kette
-verkettet und können nachträglich nicht verändert werden.
+verkettet; nachträgliche Änderungen fallen bei der Prüfung auf.
 
-- **Filter** nach Typ (Vorgänge, Felder, Schritte, E-Mails, Löschungen)
+- **Anzeigen** – die Auswahl begrenzt die Liste auf einen Typ (Vorgänge, Felder, Schritte, E-Mails, Löschungen …)
+- **Hash-Kette prüfen** – rechnet nach, ob jemand Einträge geändert oder
+  gelöscht hat. Einträge gelöschter Vorgänge gelten als gekürzt, nicht als
+  verändert
 - **Als CSV exportieren** – zweisprachige Spaltenköpfe
-- **Audit-Bericht (PDF)** – vollständiger Bericht mit Firmen-Branding,
-  Export-Zeitstempel, Löschungen und den zuletzt eingestellten Mitarbeitern
+- **Audit-Bericht (PDF)** – vollständiger Bericht mit Firmenname, Firmenfarbe,
+  Export-Zeitstempel, Löschungen und den zuletzt angelegten Vorgängen
 
 Auf jeder Vorgangsseite finden HR, Administratoren und Auditoren zusätzlich
 das **Protokoll zu diesem Vorgang**.
@@ -248,8 +267,7 @@ derselben Abteilung sehen nur die Kopfdaten (Name, Prozess, Datum, Stand).
 
 **Ich kann nicht quittieren – der Button fehlt.**
 Entweder ist Ihre Abteilung nicht mehr offen (bereits quittiert), oder die
-Pflichtdaten fehlen noch (dann steht *unvollständig* – öffnen Sie den Vorgang
-und ergänzen Sie sie), oder Sie sind nicht Mitglied der AD-Gruppe dieser Rolle.
+Pflichtdaten fehlen noch (dann heißt der Knopf **Angaben ergänzen**), oder Sie gehören nicht zu dieser Abteilung.
 
 **Ich habe beim Absenden eine Fehlermeldung bekommen.**
 Beim Absenden werden alle Pflichtfelder geprüft. Die rote Meldung nennt die
@@ -270,28 +288,28 @@ Der Administrator kann je Abteilung einen englischen Namen pflegen; die
 englische Oberfläche zeigt dann diesen.
 
 **Wie lange bleiben Vorgänge gespeichert?**
-Abgeschlossene Vorgänge werden nach Ablauf der eingestellten Aufbewahrungsfrist
-automatisch und protokolliert gelöscht. Die Frist legt die Administration fest.
+Abgeschlossene und abgebrochene Vorgänge werden nach Ablauf der eingestellten
+Aufbewahrungsfrist automatisch gelöscht, samt ihrer Angaben in Protokoll und
+Mail-Log. Die Frist legt die Administration fest.
 
 
 ## Für HR: Mehrere Mitarbeiter auf einmal anlegen (CSV-Assistent)
 
-Auf der Seite **Neuen Vorgang anlegen** öffnen Sie unten den **Import-Assistenten**. Er
-führt in drei Schritten durch den Import: (1) aktuelle Vorlage herunterladen
+Auf der Seite **Neuen Vorgang anlegen** öffnet **Mehrere per CSV anlegen** den
+Assistenten. Er führt in drei Schritten durch den Import: (1) aktuelle Vorlage herunterladen
 (mit Anleitung zu allen Spalten direkt auf der Seite), (2) ausgefüllte CSV
 hochladen, (3) jede Zeile prüfen – alle Felder sind dort noch korrigierbar,
-der Vorgesetzte wird über **Suchen** gewählt – und den Vorgang
-per Klick anlegen. So arbeiten Sie Zeile für Zeile ab, bis alles angelegt
+der Vorgesetzte wird über **Suchen** gewählt, die Angaben zur Stelle kommen
+dazu – und den Vorgang per Klick anlegen. So arbeiten Sie Zeile für Zeile ab, bis alles angelegt
 ist; nichts wird ungeprüft übernommen. Jeder Vorgang startet wie gewohnt in
 der Vorbereitung, die Vorgesetzten erhalten sofort ihre E-Mail.
 
 
-## Die Workflow-Kette im Detail
+## Der Laufzettel
 
-Die Kreis-Grafik zeigt die komplette Kette eines Vorgangs: **Anlage (HR)** →
-**Vorgesetzter** (Vorbereitung) → die beteiligten **Abteilungen**
-(Quittierungen) → **Abschluss (HR)**. Erledigte Schritte tragen einen Haken,
-der aktuell anstehende Schritt ist blau hervorgehoben und pulsiert leicht.
-Wer mit der Maus über einen Kreis fährt, sieht Details (z. B. Anlagedatum,
-Name des Vorgesetzten oder „Quittierung ausstehend"). Bei abgebrochenen
-Vorgängen werden offene Schritte ausgegraut.
+Auf jeder Vorgangsseite steht der **Laufzettel** mit allen Stationen: **Anlage
+(HR)** → **Vorgesetzter** (Vorbereitung) → die beteiligten **Abteilungen**
+(Quittierungen) → **Abschluss (HR)**. Erledigte Stationen tragen einen Haken,
+darunter stehen Person und Zeitpunkt. Wo der Vorgang gerade liegt, ist farbig
+hinterlegt, bei überschrittener Frist rot. Abgebrochene Vorgänge tragen den
+Stempel *abgebrochen*.

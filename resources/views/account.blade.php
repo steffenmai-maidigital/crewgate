@@ -1,25 +1,22 @@
 @extends('layout')
 @section('title', __('Mein Konto'))
 @section('content')
-    <h1>{{ __('Mein Konto') }}</h1>
+    <div class="page-head">
+        <h1>{{ __('Mein Konto') }}</h1>
+        <p>{{ $user->name }}@if($user->is_admin ?? false) <span class="badge info">{{ __('Administrator') }}</span>@endif · {{ __('Benutzername') }}: <code>{{ $user->username }}</code> · {{ __('Herkunft') }}: {{ $user->origin() }}@if($user->email) · {{ $user->email }}@endif</p>
+    </div>
 
     @if($mustChange)
-        <div class="flash err">{{ __('Ihr Passwort ist ein Startpasswort. Bitte vergeben Sie jetzt ein eigenes — vorher ist die Anwendung gesperrt.') }}</div>
+        <div class="flash warn"><x-icon name="alert" /><div>{{ __('Ihr Passwort ist ein Startpasswort. Bitte vergeben Sie jetzt ein eigenes – vorher ist die Anwendung gesperrt.') }}</div></div>
     @endif
     @if($mfaPending)
-        <div class="flash err">{{ __('Für Ihre Gruppe ist die Zwei-Faktor-Anmeldung vorgeschrieben. Bitte richten Sie sie jetzt ein — vorher ist die Anwendung gesperrt.') }}</div>
+        <div class="flash warn"><x-icon name="alert" /><div>{{ __('Für Ihre Gruppe ist die Zwei-Faktor-Anmeldung vorgeschrieben. Bitte richten Sie sie jetzt ein – vorher ist die Anwendung gesperrt.') }}</div></div>
     @endif
-
-    <div class="panel">
-        <b>{{ $user->name }}</b>
-        @if($user->is_admin ?? false) · <span class="badge done">{{ __('Administrator') }}</span>@endif
-        <div class="hint">{{ __('Benutzername') }}: <code>{{ $user->username }}</code> · {{ __('Herkunft') }}: {{ $user->origin() }}@if($user->email) · {{ $user->email }}@endif</div>
-    </div>
 
     @if($user->isLocal())
         <div class="panel">
-            <h2 style="margin-top:0">🔑 {{ __('Passwort ändern') }}</h2>
-            <form method="post" action="{{ route('account.password') }}" style="max-width:420px">
+            <h2>{{ __('Passwort ändern') }}</h2>
+            <form method="post" action="{{ route('account.password') }}" class="narrow-form">
                 @csrf @method('PUT')
                 <label for="current">{{ __('Bisheriges Passwort') }}</label>
                 <input type="password" id="current" name="current" required autocomplete="current-password">
@@ -27,29 +24,29 @@
                 <input type="password" id="password" name="password" required autocomplete="new-password" minlength="8">
                 <label for="password_confirmation">{{ __('Neues Passwort wiederholen') }}</label>
                 <input type="password" id="password_confirmation" name="password_confirmation" required autocomplete="new-password">
-                <button class="primary">{{ __('Passwort speichern') }}</button>
+                <div class="form-actions"><button class="primary">{{ __('Passwort speichern') }}</button></div>
             </form>
         </div>
     @else
         <div class="panel">
-            <h2 style="margin-top:0">🏢 {{ __('Verzeichniskonto') }}</h2>
-            <p style="margin:0">{{ __('Sie melden sich mit Ihrem Firmenkonto an. Das Passwort ändern Sie dort, nicht hier.') }}</p>
+            <h2>{{ __('Verzeichniskonto') }}</h2>
+            <p>{{ __('Sie melden sich mit Ihrem Firmenkonto an. Das Passwort ändern Sie dort, nicht hier.') }}</p>
         </div>
     @endif
 
     @if($policy !== \App\Support\Mfa::OFF)
     <div class="panel">
-        <h2 style="margin-top:0">🔐 {{ __('Zwei-Faktor-Anmeldung') }}</h2>
+        <h2>{{ __('Zwei-Faktor-Anmeldung') }}</h2>
         @if($codes)
-            <div class="flash ok">
-                <b>{{ __('Wiederherstellungscodes — jetzt notieren oder ausdrucken!') }}</b><br>
+            <div class="flash ok"><x-icon name="check-circle" /><div>
+                <b>{{ __('Wiederherstellungscodes – jetzt notieren oder ausdrucken!') }}</b><br>
                 {{ __('Jeder Code funktioniert genau einmal, falls das Handy fehlt. Sie werden nur jetzt angezeigt.') }}
-            </div>
+            </div></div>
             <div class="codes">@foreach($codes as $c)<div>{{ $c }}</div>@endforeach</div>
         @endif
 
         @if($user->hasTwoFactor())
-            <p><span class="badge done">{{ __('eingeschaltet') }}</span>
+            <p><span class="badge done"><x-icon name="check" />{{ __('eingeschaltet') }}</span>
                 {{ __('seit :datum. Bei jeder Anmeldung wird zusätzlich ein Code aus der App abgefragt.', ['datum' => $user->two_factor_confirmed_at->format('d.m.Y')]) }}
                 {{ __('Noch :n Wiederherstellungscodes übrig.', ['n' => count($user->two_factor_recovery_codes ?? [])]) }}</p>
             @php($confirmation = $user->isLocal() ? __('Zur Bestätigung Ihr Passwort') : __('Zur Bestätigung ein aktueller Code aus der App'))
@@ -57,13 +54,13 @@
                 <form method="post" action="{{ route('account.2fa.codes') }}">
                     @csrf
                     <label for="codes-confirm">{{ __('Neue Wiederherstellungscodes') }} <span class="hint">({{ $confirmation }})</span></label>
-                    <div class="row"><div><input type="password" id="codes-confirm" name="password" required autocomplete="{{ $user->isLocal() ? 'current-password' : 'one-time-code' }}"></div><div style="flex:0"><button class="primary small" style="margin-top:.2rem">{{ __('Neu erzeugen') }}</button></div></div>
+                    <div class="joined"><input type="password" id="codes-confirm" name="password" required autocomplete="{{ $user->isLocal() ? 'current-password' : 'one-time-code' }}"><button class="secondary">{{ __('Neu erzeugen') }}</button></div>
                 </form>
                 @if($policy !== \App\Support\Mfa::REQUIRED)
                     <form method="post" action="{{ route('account.2fa.disable') }}">
                         @csrf @method('DELETE')
                         <label for="disable-confirm">{{ __('Ausschalten') }} <span class="hint">({{ $confirmation }})</span></label>
-                        <div class="row"><div><input type="password" id="disable-confirm" name="password" required autocomplete="{{ $user->isLocal() ? 'current-password' : 'one-time-code' }}"></div><div style="flex:0"><button class="primary small danger" style="margin-top:.2rem">{{ __('Ausschalten') }}</button></div></div>
+                        <div class="joined"><input type="password" id="disable-confirm" name="password" required autocomplete="{{ $user->isLocal() ? 'current-password' : 'one-time-code' }}"><button class="danger">{{ __('Ausschalten') }}</button></div>
                     </form>
                 @else
                     <p class="hint">{{ __('Für Ihre Gruppe ist die Zwei-Faktor-Anmeldung vorgeschrieben und kann nicht ausgeschaltet werden.') }}</p>
@@ -72,19 +69,18 @@
         @elseif($setup)
             <ol>
                 <li>{{ __('Authenticator-App öffnen (z. B. Aegis, FreeOTP, Google oder Microsoft Authenticator).') }}</li>
-                <li>{{ __('Diesen QR-Code scannen — oder den Schlüssel von Hand eingeben.') }}</li>
+                <li>{{ __('Diesen QR-Code scannen – oder den Schlüssel von Hand eingeben.') }}</li>
                 <li>{{ __('Den angezeigten 6-stelligen Code unten eintragen.') }}</li>
             </ol>
-            <div class="row" style="align-items:center">
-                <div class="qr" style="flex:0 0 auto">{!! $setup['qr'] !!}</div>
+            <div class="mfa-setup">
+                <div class="qr">{!! $setup['qr'] !!}</div>
                 <div>
                     <div class="hint">{{ __('Schlüssel') }}</div>
-                    <code style="font-size:1.05rem;word-break:break-all">{{ $setup['secret'] }}</code>
+                    <code>{{ $setup['secret'] }}</code>
                     <form method="post" action="{{ route('account.2fa.confirm') }}">
                         @csrf
                         <label for="code">{{ __('Code aus der App') }}</label>
-                        <div class="row"><div><input type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></div>
-                            <div style="flex:0"><button class="primary small" style="margin-top:.2rem">{{ __('Einschalten') }}</button></div></div>
+                        <div class="joined"><input type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required><button class="primary">{{ __('Einschalten') }}</button></div>
                     </form>
                 </div>
             </div>

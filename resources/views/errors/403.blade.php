@@ -1,5 +1,5 @@
 @extends('errors.layout')
-@section('symbol', '🔒')
+@section('symbol', 'lock')
 @section('code', '403')
 @section('title', __('Kein Zugriff'))
 @section('text', __('Diese Seite ist für Ihr Konto nicht freigegeben.'))

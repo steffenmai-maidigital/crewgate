@@ -75,11 +75,11 @@ class LegalPages
     /**
      * Klartext → sicheres HTML: Zeilen mit „# “ werden Überschriften,
      * Leerzeilen trennen Absätze, Adressen und E-Mails werden zu Links.
-     * Alles andere wird maskiert — der Admin kann kein HTML einschleusen.
+     * Alles andere wird maskiert – der Admin kann kein HTML einschleusen.
      *
      * Plain text → safe HTML: lines starting with “# ” become headings,
      * blank lines separate paragraphs, addresses and e-mails become links.
-     * Everything else is escaped — the admin cannot inject HTML.
+     * Everything else is escaped – the admin cannot inject HTML.
      */
     public static function html(string $text): string
     {
@@ -163,9 +163,9 @@ class LegalPages
     }
 
     /**
-     * Vorlage für die Datenschutzerklärung — beschreibt, was CrewGate tatsächlich verarbeitet
+     * Vorlage für die Datenschutzerklärung – beschreibt, was CrewGate tatsächlich verarbeitet
      *
-     * Template for the privacy policy — describes what CrewGate actually processes
+     * Template for the privacy policy – describes what CrewGate actually processes
      */
     public static function privacyTemplate(): string
     {
@@ -174,7 +174,7 @@ class LegalPages
         return <<<TXT
 # Datenschutzhinweise zum HR-Prozessportal CrewGate
 
-Diese Hinweise gelten für das interne Portal CrewGate der {$company}. Bitte vor der Veröffentlichung prüfen und ergänzen — Angaben in [eckigen Klammern] müssen ersetzt werden.
+Diese Hinweise gelten für das interne Portal CrewGate der {$company}. Bitte vor der Veröffentlichung prüfen und ergänzen – Angaben in [eckigen Klammern] müssen ersetzt werden.
 
 ## Verantwortlich
 [Name und Anschrift der Firma, vertreten durch die Geschäftsführung]
@@ -193,7 +193,7 @@ CrewGate organisiert die Abläufe bei Einstellung, Stellenwechsel und Austritt v
 - Technische Daten: Sitzungs-Cookie für die Anmeldung, Fehlerprotokolle
 
 ## Wer die Daten sieht
-Jede Abteilung sieht nur die Angaben, die sie für ihre Aufgabe braucht. Personalabteilung, Administratoren, Auditoren und der zuständige Vorgesetzte sehen den ganzen Vorgang.
+Jede Abteilung sieht nur die Angaben, die sie für ihre Aufgabe braucht. Personalabteilung, Administratoren, Auditoren und der zuständige Vorgesetzte sehen den ganzen Vorgang. Beschäftigte derselben Abteilung sehen Name, Art, Datum und Stand eines Vorgangs.
 
 ## Wo die Daten liegen
 Alle Daten liegen ausschließlich auf einem Server des Unternehmens [Standort]. CrewGate lädt keine Inhalte von fremden Servern und gibt keine Daten an Dritte weiter.
@@ -202,7 +202,7 @@ Alle Daten liegen ausschließlich auf einem Server des Unternehmens [Standort]. 
 [z. B. § 26 BDSG bzw. Art. 88 DSGVO in Verbindung mit Art. 6 Abs. 1 lit. b DSGVO (Durchführung des Beschäftigungsverhältnisses)]
 
 ## Speicherdauer
-Abgeschlossene Vorgänge werden nach [6] Monaten automatisch gelöscht. Der Protokolleintrag über die Löschung bleibt als Nachweis erhalten. Sicherungen werden nach [14] Tagen überschrieben.
+Abgeschlossene und abgebrochene Vorgänge werden nach [6] Monaten automatisch gelöscht. Dabei verschwinden auch Name und Angaben aus Protokoll und Mail-Log. Als Nachweis bleiben Zeitpunkt, handelnder Benutzer, Aktion und Vorgangsnummer. Nächtliche Sicherungen werden nach [14] Tagen gelöscht, von Hand angelegte Sicherungen nach [Regelung des Unternehmens].
 
 ## Ihre Rechte
 Sie haben das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung sowie auf Widerspruch. Wenden Sie sich dafür an die Personalabteilung oder den Datenschutzbeauftragten. Außerdem können Sie sich bei der zuständigen Aufsichtsbehörde beschweren: [Landesbehörde].

@@ -76,7 +76,14 @@ class ProductController extends Controller
             $data['image_path'] = $path;
         }
 
-        $product->update($data);
+        $name = $product->name;
+        $product->fill($data);
+        $changes = $this->changes($product, [
+            'name' => 'Name', 'name_en' => 'Name (EN)', 'article_no' => 'Artikel-Nr.', 'manufacturer_no' => 'Hersteller-Nr.', 'price' => 'Preis',
+            'active' => 'Aktiv', 'image_path' => 'Bild', 'custom_field_id' => 'Feld-Nr.', 'category_id' => 'Kategorie-Nr.',
+        ]);
+        $product->save();
+        $this->logChange('Produkt "' . $name . '"', $changes);
 
         return back()->with('ok', __('Produkt gespeichert.'));
     }
@@ -133,7 +140,8 @@ class ProductController extends Controller
             'sort_order' => ['required', 'integer', 'min:0'],
         ]);
 
-        ProductCategory::create($data);
+        $category = ProductCategory::create($data);
+        ActivityLog::write(ActivityLog::TYPE_SETTINGS, 'Kategorie "' . $category->name . '" angelegt', $this->user()['username'] ?? null);
 
         return back()->with('ok', __('Kategorie angelegt.'));
     }
@@ -149,7 +157,11 @@ class ProductController extends Controller
             'sort_order' => ['required', 'integer', 'min:0'],
         ]);
 
-        $category->update($data);
+        $name = $category->name;
+        $category->fill($data);
+        $changes = $this->changes($category, ['name' => 'Name', 'name_en' => 'Name (EN)', 'color' => 'Farbe', 'sort_order' => 'Reihenfolge']);
+        $category->save();
+        $this->logChange('Kategorie "' . $name . '"', $changes);
 
         return back()->with('ok', __('Kategorie gespeichert.'));
     }
@@ -158,6 +170,7 @@ class ProductController extends Controller
     {
         abort_unless($this->user()['is_admin'] ?? false, 403, 'Kategorien pflegen nur Administratoren.');
 
+        ActivityLog::write(ActivityLog::TYPE_SETTINGS, 'Kategorie "' . $category->name . '" gelöscht', $this->user()['username'] ?? null);
         $category->delete(); // Produkte behalten (category_id wird null) / keep products (category_id becomes null)
 
         return back()->with('ok', __('Kategorie gelöscht (Produkte bleiben erhalten).'));

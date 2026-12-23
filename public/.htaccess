@@ -11,7 +11,9 @@
     # Hochgeladene Dateien (Logo, Produktbilder): nur Bilder ausliefern
     # Uploaded files (logo, product images): deliver images only
     RewriteCond %{REQUEST_URI} ^/uploads/ [NC]
-    RewriteCond %{REQUEST_URI} !\.(png|jpe?g|webp|svg|gif)$ [NC]
+    # REQUEST_FILENAME statt REQUEST_URI: auch „datei.php/bild.png“ zählt als datei.php
+    # REQUEST_FILENAME instead of REQUEST_URI: "file.php/image.png" counts as file.php too
+    RewriteCond %{REQUEST_FILENAME} !\.(png|jpe?g|webp|svg|gif)$ [NC]
     RewriteRule ^ - [F,L]
 
     RewriteCond %{REQUEST_FILENAME} !-d

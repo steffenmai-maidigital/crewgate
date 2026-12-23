@@ -4,7 +4,7 @@
 
 **Geprüft / Checked**
 
-- [ ] `docker build` läuft durch, die App startet / builds and starts
+- [ ] `.github/smoke-test.sh` läuft lokal durch / passes locally
 - [ ] neue Texte stehen in `lang/*.json` / new texts are in `lang/*.json`
 - [ ] Eintrag im `CHANGELOG.md` unter „Unveröffentlicht“ / entry in `CHANGELOG.md` under "Unveröffentlicht"
 - [ ] Doku angepasst, falls nötig / docs updated if needed

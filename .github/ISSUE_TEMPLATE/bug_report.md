@@ -11,7 +11,7 @@ Bitte keine echten Personen-, Kunden- oder Schuldaten, Passwörter oder internen
 Please do not paste real personal, customer or school data, passwords or internal addresses.
 -->
 
-**Version** (Hilfe → System / Help → System):
+**Version** (Anmeldeseite oder Hilfe / sign-in page or Help):
 
 **Was ist passiert? / What happened?**
 

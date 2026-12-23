@@ -26,6 +26,12 @@ Authorization: Bearer <Token>      (alternativ: X-Api-Token: <Token>)
   Freitext höchstens 2000 Zeichen.
 - `fields` nimmt die Feld-ID oder die deutsche Bezeichnung als Schlüssel.
   Felder anderer Prozesse oder Abteilungen werden ignoriert.
+- `supervisor_username` wird aufgelöst: Benutzername, E-Mail-Adresse oder ein
+  eindeutiger voller Name. Die Antwort nennt unter `supervisor` den
+  Benutzernamen des Kontos. Ist `department` leer, gab es kein Konto oder das
+  Verzeichnis war nicht erreichbar; der Vorgesetzte bekommt dann keine E-Mail.
+- Eine Checkbox nimmt `true`/`false`, `1`/`0` und `"yes"`/`"no"` (so liefert sie
+  auch die Abfrage).
 - Bei Fehlern kommt **422** mit einer Liste je Feld, immer als JSON (auch ohne
   `Accept: application/json`):
 

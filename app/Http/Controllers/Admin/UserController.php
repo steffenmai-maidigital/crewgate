@@ -31,7 +31,8 @@ class UserController extends Controller
         $query = User::with('roles')->orderBy('name');
         // „suche“/„bearbeiten“: alte Parameternamen (Lesezeichen) / old parameter names (bookmarks)
         $editId = $request->integer('edit') ?: $request->integer('bearbeiten');
-        if ($s = trim((string) $request->input('search', $request->input('suche')))) {
+        $s = $request->input('search', $request->input('suche'));
+        if (is_string($s) && ($s = trim($s)) !== '') {
             $query->where(fn ($q) => $q->where('name', 'like', "%$s%")
                 ->orWhere('username', 'like', "%$s%")
                 ->orWhere('email', 'like', "%$s%"));
@@ -69,7 +70,9 @@ class UserController extends Controller
         $user->save();
         $user->roles()->sync($data['roles'] ?? []);
 
-        ActivityLog::write(ActivityLog::TYPE_USER, 'Eigenes Konto angelegt: ' . $user->username, $this->user()['username'] ?? null);
+        ActivityLog::write(ActivityLog::TYPE_USER, 'Eigenes Konto angelegt: ' . $user->username, $this->user()['username'] ?? null, null, [
+            'Rechte' => $this->rightsText($user), 'Abteilungen' => $user->roles()->pluck('name')->implode(', ') ?: '–',
+        ]);
 
         return redirect()->route('admin.users')
             ->with('ok', __('Konto :name angelegt.', ['name' => $user->name]))
@@ -79,6 +82,8 @@ class UserController extends Controller
     public function update(Request $request, User $user)
     {
         $data = $this->validated($request, $user);
+        $username = $user->username;
+        $before = [$this->rightsText($user), $user->roles()->pluck('name')->implode(', ') ?: '–'];
         $ownId = (int) ($this->user()['id'] ?? 0);
 
         if ($user->isLocal()) {
@@ -103,7 +108,7 @@ class UserController extends Controller
                 // Neues Passwort vom Admin: andere Sitzungen enden, bei der nächsten Anmeldung ändern
                 // New password from the admin: other sessions end, change it at the next sign-in
                 $user->assignInitialPassword($data['password']);
-                \Illuminate\Support\Facades\RateLimiter::clear('sign-in:' . $user->username);
+                \Illuminate\Support\Facades\RateLimiter::clear(User::signInThrottle($user->username));
             }
             $user->roles()->sync($data['roles'] ?? []);
         }
@@ -114,13 +119,26 @@ class UserController extends Controller
             $user->active = $request->boolean('active');
         }
         $user->mfa_policy = $data['mfa_policy'] ?: null;
+        // Name, E-Mail und Passwort nur nennen, nicht mit Inhalt protokollieren
+        // Only name the name, e-mail and password, do not log their content
+        $changes = $this->changes($user, ['username' => 'Benutzername', 'active' => 'Aktiv', 'mfa_policy' => 'Zwei-Faktor-Ausnahme'])
+            + collect(['name' => 'Name', 'email' => 'E-Mail', 'department' => 'Abteilung (als Vorgesetzter)', 'password' => 'Passwort'])
+                ->filter(fn ($label, $column) => $user->isDirty($column))->mapWithKeys(fn ($label) => [$label => 'geändert'])->all();
         $user->save();
+        foreach (['Rechte' => $this->rightsText($user), 'Abteilungen' => $user->roles()->pluck('name')->implode(', ') ?: '–'] as $label => $after) {
+            $old = $before[$label === 'Rechte' ? 0 : 1];
+            if ($old !== $after) {
+                $changes[$label] = $old . ' → ' . $after;
+            }
+        }
         if ($user->id === $ownId) {
             // eigene laufende Sitzung bleibt, andere enden / own running session stays, others end
             $request->session()->put('ldap_user.password_fingerprint', $user->passwordFingerprint());
         }
 
-        ActivityLog::write(ActivityLog::TYPE_USER, 'Konto geändert: ' . $user->username, $this->user()['username'] ?? null);
+        if ($changes !== []) {
+            ActivityLog::write(ActivityLog::TYPE_USER, 'Konto geändert: ' . $username, $this->user()['username'] ?? null, null, $changes);
+        }
 
         return redirect()->route('admin.users')->with('ok', __('Konto gespeichert.'));
     }
@@ -140,7 +158,7 @@ class UserController extends Controller
         $password = User::initialPassword();
         $user->assignInitialPassword($password);
         $user->save();
-        \Illuminate\Support\Facades\RateLimiter::clear('sign-in:' . $user->username);
+        \Illuminate\Support\Facades\RateLimiter::clear(User::signInThrottle($user->username));
 
         ActivityLog::write(ActivityLog::TYPE_USER, 'Passwort zurückgesetzt: ' . $user->username, $this->user()['username'] ?? null);
 
@@ -177,8 +195,24 @@ class UserController extends Controller
         return redirect()->route('admin.users')->with('ok', __('Konto gelöscht.'));
     }
 
+    /** Rechte eines Kontos als Text fürs Protokoll / Rights of an account as text for the log */
+    private function rightsText(User $user): string
+    {
+        return implode(', ', array_keys(array_filter([
+            'Admin' => $user->is_admin, 'HR' => $user->is_hr, 'Auditor' => $user->is_auditor, 'Vorgänge anlegen' => $user->can_create,
+        ]))) ?: '–';
+    }
+
     private function validated(Request $request, ?User $user = null): array
     {
+        // Verzeichniskonten: nur Sperre und Zwei-Faktor sind änderbar. Ihre Namen kommen aus
+        // dem Verzeichnis und dürfen Umlaute oder Leerzeichen enthalten
+        // Directory accounts: only lock and two-factor can be changed. Their names come from
+        // the directory and may contain umlauts or spaces
+        if ($user && ! $user->isLocal()) {
+            return $request->validate(['mfa_policy' => ['nullable', 'in:' . implode(',', array_keys(Mfa::LEVELS))]]) + ['mfa_policy' => null];
+        }
+
         $data = $request->validate([
             'username'   => ['required', 'string', 'min:2', 'max:100', 'regex:/^[a-z0-9._@\-]+$/',
                 Rule::unique('users', 'username')->ignore($user?->id)],

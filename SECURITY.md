@@ -6,30 +6,60 @@
 
 ### Sicherheitslücke melden
 
-Bitte melde Sicherheitslücken **nicht** öffentlich als Issue, sondern
+Bitte melden Sie Sicherheitslücken **nicht** öffentlich als Issue, sondern
 vertraulich an die Betreuer des Projekts, über die private
 Sicherheitsmeldung von GitHub (*Security → Report a vulnerability*). Wir
 melden uns so schnell wie möglich und sagen Bescheid, sobald eine
 Korrektur veröffentlicht ist.
 
-Hilfreich sind: betroffene Version (unter **Hilfe → System**), eine kurze
+Hilfreich sind: betroffene Version (Anmeldeseite oder **Hilfe**), eine kurze
 Beschreibung, Schritte zum Nachstellen und, falls bekannt, mögliche
 Auswirkungen. Bitte keine echten Personaldaten mitschicken.
 
 ### Unterstützte Versionen
 
-Korrekturen gibt es für die **jeweils neueste Version** (Schema JJMMTTNN,
-siehe [README](README.md#versionen-und-docker-abbilder)). Bitte vor einer
-Meldung prüfen, ob das Problem dort noch besteht.
+Korrekturen gibt es nur für die **neueste Version** (Schema JJMMTTNN, siehe
+[README](README.md#versionen-und-docker-images)). Ältere Versionen bleiben auf ghcr.io
+abrufbar, bekommen aber keine Patches mehr. Vor einer Meldung bitte prüfen, ob das
+Problem in der neuesten Version noch besteht.
+
+GitHub baut das Image der neuesten Version **jeden Montag** neu, mit aktuellen Patches für
+PHP, Debian und die PHP-Pakete. Diese Patches kommen mit
+`docker compose pull && docker compose up -d` auf den Server, auch wenn die Versionsnummer
+gleich bleibt. Wer das Image selbst baut, holt sie mit einem
+[Bau ohne Zwischenspeicher](installation/docker.md#selbst-bauen).
+
+### Image prüfen
+
+An jedem Image, das nach Version 26112001 gebaut wurde, hängen eine Stückliste (SBOM) und
+ein Herkunftsnachweis (Provenance). Die Stückliste nennt alle enthaltenen Pakete, der
+Nachweis den Quellstand und den Lauf auf GitHub:
+
+```bash
+docker buildx imagetools inspect ghcr.io/steffenmai-maidigital/crewgate:latest --format '{{ json .SBOM }}'
+docker buildx imagetools inspect ghcr.io/steffenmai-maidigital/crewgate:latest --format '{{ json .Provenance }}'
+```
+
+Ob für die PHP-Pakete im Image Schwachstellen bekannt sind, zeigt Composer (braucht
+Internet):
+
+```bash
+docker run --rm --entrypoint composer ghcr.io/steffenmai-maidigital/crewgate:latest audit --no-dev
+```
+
+Dieselbe Prüfung läuft auf GitHub bei jedem Neubau. Eine Meldung bedeutet nicht
+zwingend, dass CrewGate betroffen ist; meist hilft ein Update.
 
 ### Eingebaute Schutzmaßnahmen
 
 - **Anmeldung** mit eigenen Konten (Passwort als bcrypt-Hash) und optional
   über ein Verzeichnis (LDAP-Bind, Verzeichnispasswörter werden nicht
   gespeichert); Zwei-Faktor-Anmeldung (TOTP) je Gruppe; Bremse gegen
-  Passwort-Raten. Startpasswörter (erster Admin, Passwort vom Admin,
-  Zurücksetzen, Notzugang) müssen bei der nächsten Anmeldung geändert werden.
-  Ein neues Passwort beendet die anderen Sitzungen des Kontos. Der Demo-Modus
+  Passwort-Raten je Adresse und je Konto, egal in welcher Schreibweise.
+  Startpasswörter (erster Admin, Passwort vom Admin, Zurücksetzen, Notzugang)
+  müssen bei der nächsten Anmeldung geändert werden.
+  Ein neues Passwort beendet die anderen Sitzungen des Kontos. Eine Anmeldung
+  mit Verzeichniskonto gilt höchstens 10 Stunden. Der Demo-Modus
   ist auf der Anmeldeseite deutlich gekennzeichnet.
 - **Rechte aus der Benutzerverwaltung oder aus Verzeichnisgruppen**,
   serverseitig in Middleware und Controllern geprüft; das Konto wird bei jeder
@@ -40,8 +70,9 @@ Meldung prüfen, ob das Problem dort noch besteht.
   nur durch die eigene Abteilung, Abschluss nur durch HR).
 - **Need-to-know bis auf Feldebene**, auch in E-Mails. E-Mails enthalten nie
   Direktlinks auf Vorgänge, nur einen pauschalen Portal-Link.
-- **Revisionssicheres Protokoll**: append-only, SHA-256-Hash-Kette,
-  Lösch-Nachweise; jeder Export wird selbst protokolliert.
+- **Revisionssicheres Protokoll**: SHA-256-Hash-Kette mit Prüfung (Knopf im
+  Protokoll, `php artisan audit:verify`), Lösch-Nachweise; jeder Export wird selbst protokolliert. Wird ein Vorgang gelöscht, verschwinden Name und
+  Feldwerte auch aus dem Protokoll; die Kette bleibt prüfbar.
 - **Gegen eingeschleusten Code**: Blade-Escaping durchgängig, CSRF-Schutz
   aller Formulare, Eloquent mit Bindings, serverseitige Validierung aus der
   Feldkonfiguration.
@@ -66,22 +97,33 @@ Die vollständige Sicherheitsarchitektur steht in
   Einstellung funktioniert. Bekannte Folge: Jedes Gerät in diesen Netzen kann
   mit einer gefälschten Kopfzeile `X-Forwarded-For` eine andere Adresse
   vortäuschen; die Anmeldebremse je Adresse greift dann nicht, die Sperre je
-  Benutzername schon. Wer das vermeiden will, trägt nur die IP des Reverse
+  Konto schon. Wer das vermeiden will, trägt nur die IP des Reverse
   Proxys ein.
 - LDAPS zum Domain Controller verwenden; das Servicekonto braucht nur
   Leserechte.
-- Die Anmeldung ist gebremst: 10 Versuche je Minute und Adresse, je
-  Benutzername 10 Fehlversuche, dann 30 Minuten Sperre. Zusätzlich die
+- Die Anmeldung ist gebremst: 10 Versuche je Minute und Adresse, dazu je Konto
+  10 Fehlversuche, dann 30 Minuten Sperre. Alle Schreibweisen eines Kontos
+  (`name`, `FIRMA\name`, `name@firma.de`) zählen zusammen. Zusätzlich die
   Kontosperrung im AD nutzen.
 - `APP_DEBUG` im Betrieb immer auf `false` lassen.
-- `docker-compose.yml` bzw. `.env` enthalten `APP_KEY`, AD- und SMTP-Zugang:
-  Dateirechte restriktiv halten.
+- `docker-compose.yml` kann `APP_KEY`, `ADMIN_PASSWORD` und den AD-Zugang
+  enthalten: Dateirechte restriktiv halten.
 - Datenbank und Sicherungen enthalten Personaldaten; bei erhöhtem
   Schutzbedarf auf einem verschlüsselten Volume ablegen. Jede Sicherung
   enthält auch den Schlüssel `.app_key` (für Servicekonto-Passwort und
   Zwei-Faktor-Geheimnisse): Den Ordner `backups` nur Administratoren
   zugänglich machen.
-- Regelmäßig auf die neueste Version aktualisieren.
+- **Protokolle aus der Zeit vor 26112001 löschen.** War das Verzeichnis bei einer
+  Anmeldung nicht erreichbar, konnte bis Version 26101802 der Anfang des eingegebenen
+  Passworts im Fehlerprotokoll stehen (`storage/logs`). Nach dem Update einmal ausführen:
+
+  ```bash
+  docker exec crewgate sh -c 'rm -f storage/logs/laravel*.log'
+  ```
+
+  Kopien des Volumes `crewgate_app-storage` ebenfalls löschen. Gab es in dieser Zeit
+  Störungen des Verzeichnisses, die Passwörter der Betroffenen ändern.
+- Mindestens einmal im Monat aktualisieren, auch ohne neue Versionsnummer.
 
 ## English
 
@@ -92,23 +134,53 @@ them privately to the project maintainers via GitHub's private vulnerability
 reporting (*Security → Report a vulnerability*). We will get back to you as
 soon as possible and let you know once a fix has been released.
 
-Helpful details: the affected version (under **Support & licence**), a short
+Helpful details: the affected version (sign-in page or **Help**), a short
 description, steps to reproduce and, if known, the possible impact. Please
 do not send real personnel data.
 
 ### Supported versions
 
-Fixes are provided for the **latest version** (scheme YYMMDDNN, see the
-[README](README.en.md#versions-and-docker-images)). Please check whether the
-problem still exists there before reporting it.
+Fixes are only provided for the **latest version** (scheme YYMMDDNN, see the
+[README](README.en.md#versions-and-docker-images)). Older versions remain available on
+ghcr.io but no longer get patches. Before reporting, please check whether the problem
+still exists in the latest version.
+
+GitHub rebuilds the image of the latest version **every Monday** with current patches for
+PHP, Debian and the PHP packages. `docker compose pull && docker compose up -d` brings
+these patches to your server, even if the version number stays the same. If you build the
+image yourself, you get them with a
+[build without the cache](installation/en/docker.md#building-it-yourself).
+
+### Checking the image
+
+Every image built after version 26112001 carries a bill of materials (SBOM) and a
+provenance record. The bill of materials lists all packages it contains, the provenance
+names the source state and the run on GitHub:
+
+```bash
+docker buildx imagetools inspect ghcr.io/steffenmai-maidigital/crewgate:latest --format '{{ json .SBOM }}'
+docker buildx imagetools inspect ghcr.io/steffenmai-maidigital/crewgate:latest --format '{{ json .Provenance }}'
+```
+
+Composer shows whether vulnerabilities are known for the PHP packages in the image (needs
+internet access):
+
+```bash
+docker run --rm --entrypoint composer ghcr.io/steffenmai-maidigital/crewgate:latest audit --no-dev
+```
+
+GitHub runs the same check on every rebuild. An advisory does not necessarily mean that
+CrewGate is affected; usually an update helps.
 
 ### Built-in protections
 
 - **Sign-in** with own accounts (password as a bcrypt hash) and optionally
   via a directory (LDAP bind, directory passwords are not stored); two-factor
-  sign-in (TOTP) per group; password-guessing brake. Initial passwords (first
+  sign-in (TOTP) per group; password-guessing brake per address and per account,
+  whatever the spelling. Initial passwords (first
   admin, password set by an admin, reset, emergency access) must be changed at
-  the next sign-in. A new password ends the account's other sessions. Demo mode
+  the next sign-in. A new password ends the account's other sessions. A sign-in
+  with a directory account is valid for 10 hours at most. Demo mode
   is clearly marked on the login page.
 - **Permissions from user management or directory groups**, enforced on the
   server in middleware and controllers; the account is checked on every
@@ -117,8 +189,10 @@ problem still exists there before reporting it.
   status transitions.
 - **Need-to-know down to field level**, including e-mails. E-mails never
   contain direct links to cases, only a generic portal link.
-- **Tamper-evident audit log**: append-only, SHA-256 hash chain, deletion
-  records; every export is logged itself.
+- **Tamper-evident audit log**: SHA-256 hash chain with a check (button in the log,
+  `php artisan audit:verify`), deletion records; every
+  export is logged itself. When a case is deleted, the name and field values also
+  disappear from the log; the chain stays verifiable.
 - **Against injected code**: consistent Blade escaping, CSRF protection on
   all forms, Eloquent with bindings, server-side validation.
 - **Uploads**: image types only, size limit, generated file name with the
@@ -141,16 +215,27 @@ architecture.
   `172.16.0.0/12`, `192.168.0.0/16`) so that a reverse proxy works without
   further settings. Known consequence: any device in these networks can fake
   another address with a forged `X-Forwarded-For` header; the sign-in throttle
-  per address then does not apply, the lock per user name still does. To
+  per address then does not apply, the lock per account still does. To
   avoid this, enter only the reverse proxy's IP.
 - Use LDAPS; the service account only needs read access.
-- Sign-in is throttled: 10 attempts per minute and address, 10 failed
-  attempts per user name, then a 30-minute lock. Also use AD account lockout.
+- Sign-in is throttled: 10 attempts per minute and address, plus 10 failed
+  attempts per account, then a 30-minute lock. All spellings of an account
+  (`name`, `COMPANY\name`, `name@company.com`) count together. Also use AD account lockout.
 - Always keep `APP_DEBUG` set to `false` in production.
-- `docker-compose.yml` / `.env` contain `APP_KEY`, AD and SMTP credentials:
-  keep file permissions tight.
+- `docker-compose.yml` may contain `APP_KEY`, `ADMIN_PASSWORD` and AD
+  credentials: keep file permissions tight.
 - The database and backups contain personnel data; store them on an
   encrypted volume if required. Every backup also contains the key `.app_key`
   (for the service account password and two-factor secrets): make the
   `backups` folder accessible to administrators only.
-- Update to the latest version regularly.
+- **Delete logs from before 26112001.** Up to version 26101802, the beginning of the
+  password entered could end up in the error log (`storage/logs`) if the directory was not
+  reachable during a sign-in. Run this once after the update:
+
+  ```bash
+  docker exec crewgate sh -c 'rm -f storage/logs/laravel*.log'
+  ```
+
+  Delete copies of the volume `crewgate_app-storage` as well. If the directory had outages in
+  that time, change the passwords of the people affected.
+- Update at least once a month, even without a new version number.

@@ -73,8 +73,8 @@ class UpgradeService
         if (version_compare($installedVersion, $packageVersion, '>')) {
             throw new \RuntimeException(
                 'Downgrade abgelehnt: Die Datenbank stammt von Version ' . $installedVersion
-                . ', dieses Abbild hat nur Version ' . $packageVersion . '. Es wurde nichts verändert. '
-                . 'Entweder das Abbild mit Version ' . $installedVersion . ' oder neuer starten, '
+                . ', dieses Image hat nur Version ' . $packageVersion . '. Es wurde nichts verändert. '
+                . 'Entweder das Image mit Version ' . $installedVersion . ' oder neuer starten, '
                 . 'oder vorher die Sicherung aus /data/backups zurückspielen, die zu Version ' . $packageVersion . ' passt.'
             );
         }
@@ -101,6 +101,16 @@ class UpgradeService
             }
         }
 
+        // Vorgänge, bei denen keine Quittierung mehr aussteht, weiter zum HR-Abschluss
+        // (blieben früher hängen, wenn die letzte offene Rolle wegfiel)
+        // Cases with no acknowledgement outstanding move on to HR completion
+        // (used to get stuck when the last open role was dropped)
+        if ($isUpdate) {
+            app(WorkflowService::class)->settleAll('System');
+        }
+
+        $this->recordTimezone($installedVersion !== '0.0');
+
         // ---- 5. Version vermerken / Record the version ---------------
         if ($isUpdate) {
             Setting::set('app_version', $packageVersion);
@@ -113,6 +123,26 @@ class UpgradeService
                     : 'System aktualisiert: Version ' . $installedVersion . ' (Build ' . $installedBuild . ') → Version ' . $packageVersion . ' (Build ' . $packageBuild . ')',
                 'System');
         }
+    }
+
+    /**
+     * Wechsel der Zeitzone im Protokoll festhalten: Gespeicherte Zeiten haben
+     * keine Zeitzone. Versionen ohne config/app.php schrieben alles in UTC, auch
+     * wenn APP_TIMEZONE gesetzt war.
+     *
+     * Record a change of the time zone in the log: stored times carry no time
+     * zone. Versions without config/app.php wrote everything in UTC, even if
+     * APP_TIMEZONE was set.
+     */
+    private function recordTimezone(bool $existing): void
+    {
+        $current = (string) config('app.timezone');
+        $previous = Setting::get('app_timezone') ?? ($existing ? 'UTC' : $current);
+        if ($previous !== $current) {
+            ActivityLog::write(ActivityLog::TYPE_SETTINGS,
+                'Zeitangaben ab hier in ' . $current . ' (Einträge davor: ' . $previous . ')', 'System');
+        }
+        Setting::set('app_timezone', $current);
     }
 
     /**

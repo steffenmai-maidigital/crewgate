@@ -1,5 +1,5 @@
 @extends('errors.layout')
-@section('symbol', '🔍')
+@section('symbol', 'search')
 @section('code', '404')
 @section('title', __('Seite nicht gefunden'))
 @section('text', __('Diese Seite gibt es nicht (mehr). Vielleicht wurde der Eintrag gelöscht oder der Link ist falsch.'))

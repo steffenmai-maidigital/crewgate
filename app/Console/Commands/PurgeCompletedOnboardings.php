@@ -2,10 +2,11 @@
 
 namespace App\Console\Commands;
 
-use App\Models\ActivityLog;
 use App\Models\Onboarding;
 use App\Models\Setting;
+use App\Services\CaseEraser;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class PurgeCompletedOnboardings extends Command
 {
@@ -13,7 +14,7 @@ class PurgeCompletedOnboardings extends Command
 
     protected $description = 'Löscht Vorgänge nach Ablauf der konfigurierten Aufbewahrungsfrist (Einstellungen: Schalter + Monate).';
 
-    public function handle(): int
+    public function handle(CaseEraser $eraser): int
     {
         // Schalter aus den Einstellungen (Standard: aktiv)
         // Switch from the settings (default: active)
@@ -32,20 +33,25 @@ class PurgeCompletedOnboardings extends Command
             ->get();
 
         foreach ($candidates as $onboarding) {
-            // Löschung revisionssicher protokollieren, BEVOR gelöscht wird
-            // Log the deletion in an audit-proof way BEFORE deleting
-            ActivityLog::write(ActivityLog::TYPE_DELETION, ($onboarding->status === 'cancelled' ? 'Abgebrochener Vorgang nach Aufbewahrungsfrist automatisch gelöscht' : 'Vorgang nach Aufbewahrungsfrist automatisch gelöscht'), 'System', $onboarding, [
-                'Prozess' => $onboarding->processLabel(),
-                'Mitarbeiter'        => $onboarding->fullName(),
-                'Abteilung'          => $onboarding->department ?? '–',
-                'Angelegt am'        => $onboarding->created_at->format('d.m.Y H:i'),
-                'Abgeschlossen am'   => $onboarding->completed_at->format('d.m.Y H:i'),
-                'Aufbewahrung'       => $months . ' Monat(e)',
-                'Gelöschte Feldwerte' => $onboarding->values()->count(),
-                'Gelöschte Schritte' => $onboarding->steps()->count(),
+            $cancelled = $onboarding->status === 'cancelled';
+            $eraser->erase($onboarding, $cancelled ? 'Abgebrochener Vorgang nach Aufbewahrungsfrist automatisch gelöscht' : 'Vorgang nach Aufbewahrungsfrist automatisch gelöscht', 'System', [
+                $cancelled ? 'Abgebrochen am' : 'Abgeschlossen am' => $onboarding->completed_at->format('d.m.Y H:i'),
+                'Aufbewahrung' => $months . ' Monat(e)',
             ]);
+        }
 
-            $onboarding->delete(); // Werte & Schritte fallen per ON DELETE CASCADE mit / cascades to values & steps
+        // Vorgänge, die eine ältere Version gelöscht hat: Angaben in Protokoll und Mail-Log nachholen
+        // Cases deleted by an older version: catch up on the details in the log and the mail log
+        $redacted = $eraser->redactDeletedCases('System');
+        if ($redacted > 0) {
+            $this->info($redacted . ' Protokolleinträge zu früher gelöschten Vorgängen gekürzt.');
+            // Reste in freien Bereichen der Datei entfernen (ältere Versionen überschrieben sie nicht)
+            // Remove leftovers in free areas of the file (older versions did not overwrite them)
+            try {
+                DB::statement('VACUUM');
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         $this->info($candidates->count() . ' Vorgang/Vorgänge gelöscht (Frist: ' . $months . ' Monate, Stichtag ' . $cutoff->format('d.m.Y') . ').');

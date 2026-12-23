@@ -6,7 +6,7 @@
 
 | Modul | Zweck | Rolle |
 |---|---|---|
-| Übersicht (Dashboard) | Kennzahlen, eigene Aufgaben, offene/abgeschlossene Vorgänge, Workflow-Kette | alle |
+| Übersicht (Dashboard) | Eigene Aufgaben nach Dringlichkeit, offene/abgeschlossene Vorgänge, überfällige Fristen, Kennzahlen | alle |
 | Vorgang anlegen | Einzelanlage mit Vorgesetzten-Suche, Prozessart, Fristen; CSV-Import-Assistent für Sammel-Anlagen | HR / Ersteller-Gruppe |
 | Vorbereitung | Vorgesetzter pflegt die Abteilungs-Felder (Zwischenspeichern/Absenden) | Vorgesetzter, HR |
 | Quittieren | Abteilungen bestätigen Erhalt & Umsetzung ihrer Daten | Rollen-Mitglieder |
@@ -14,7 +14,7 @@
 | Felder / Produkte / Kategorien | Konfigurierbare Formulare je Rolle/Prozess/Phase, Produktkatalog | Admin, Rollen |
 | Rollen | Abteilungen mit AD-Gruppen, zentraler E-Mail, Sichtbarkeits-Freigaben | Admin |
 | Einstellungen | SMTP, AD, Berechtigungen, Branding, Aufbewahrung, Mail-Vorlagen, Lizenz, API-Token | Admin |
-| Protokoll & Audit | Revisionssicheres Log (SHA-256-Kette), CSV/PDF-Export, Monatsbericht | HR, Admin, Auditor |
+| Protokoll & Audit | Revisionssicheres Log (SHA-256-Kette) mit Prüfung, CSV/PDF-Export, Monatsbericht | HR, Admin, Auditor |
 | Mail-Log | Jede ausgehende Mail mit Volltext und Status | Admin |
 | API v2 | Vorgänge anlegen, Status & gepflegte Werte abrufen (Token) | Systeme (siehe docs/API.md) |
 
@@ -22,11 +22,11 @@
 1. HR legt an (einzeln oder per CSV-Assistent) → Vorgesetzten-Mail
 2. Vorgesetzter pflegt die Angaben und sendet ab
 3. Alle beteiligten Abteilungen werden gleichzeitig informiert und quittieren
-4. HR schließt ab; Aufbewahrungsfrist läuft, danach automatische Löschung
+4. HR schließt ab; Aufbewahrungsfrist läuft, danach automatische Löschung samt der
+   persönlichen Angaben in Protokoll und Mail-Log
 
 ## Update-Verfahren
-Neuen Stand holen (`git pull` oder neue Dateien kopieren) → `docker compose up -d --build`
-(bzw. in einer Container-Oberfläche das Projekt neu erstellen). Beim Start läuft
+Neue Version holen und starten, siehe `installation/betrieb.md`. Beim Start läuft
 `app:upgrade` automatisch: Versionsabgleich (Downgrade-Schutz), Backup nach
 `/data/backups/`, Migrationen, Konvertierungen. Daten in den Volumes bleiben
 erhalten. Notfall-Reset: `FRESH_DB: "1"` (löscht die Datenbank!).

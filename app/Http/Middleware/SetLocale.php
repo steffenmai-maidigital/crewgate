@@ -6,11 +6,11 @@ use Closure;
 use Illuminate\Http\Request;
 
 /**
- * Sprache setzen: gewählte Sprache aus der Session, sonst anhand der
- * Browsersprache (Deutsch, wenn erkannt), Fallback Englisch.
+ * Sprache setzen: gewählte Sprache aus der Session, sonst die
+ * bevorzugte Sprache des Browsers, Rückfall Englisch.
  *
- * Set the language: chosen language from the session, otherwise based on the
- * browser language (German if detected), fallback English.
+ * Set the language: chosen language from the session, otherwise the
+ * preferred language of the browser, fallback English.
  */
 class SetLocale
 {
@@ -19,8 +19,9 @@ class SetLocale
         $locale = $request->session()->get('locale');
 
         if (! in_array($locale, ['de', 'en'], true)) {
-            $accept = strtolower((string) $request->header('Accept-Language'));
-            $locale = str_contains($accept, 'de') ? 'de' : 'en';
+            // Reihenfolge des Browsers beachten: „en-DE“ und „en-US, de;q=0.8“ sind Englisch
+            // Respect the browser's order: "en-DE" and "en-US, de;q=0.8" are English
+            $locale = $request->getPreferredLanguage(['en', 'de']);
         }
 
         app()->setLocale($locale);

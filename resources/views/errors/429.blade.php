@@ -1,5 +1,5 @@
 @extends('errors.layout')
-@section('symbol', '✋')
+@section('symbol', 'clock')
 @section('code', '429')
 @section('title', __('Einen Moment bitte'))
 @section('text', __('Das waren zu viele Versuche in kurzer Zeit.'))

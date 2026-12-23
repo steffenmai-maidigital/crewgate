@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\ActivityLog;
 use App\Models\Role;
 use App\Models\Setting;
 use App\Models\User;
@@ -69,11 +70,96 @@ class LdapService
     }
 
     /**
-     * Gruppen aus dem Verzeichnis als Rollen anlegen bzw. umbenennen.
+     * Genau die gemeinte Person: Benutzername, E-Mail bzw. UPN oder voller
+     * Name, wenn er eindeutig ist. Anders als findUser() nie ein Teiltreffer,
+     * denn diese Person bekommt E-Mails und Zugriff auf den Vorgang. Ist das
+     * Verzeichnis nicht erreichbar, zählen noch die eigenen Konten.
+     *
+     * Exactly the person meant: user name, e-mail or UPN, or the full name if
+     * it is unique. Unlike findUser() never a partial match, because this
+     * person receives e-mails and access to the case. If the directory is
+     * unreachable, the own accounts still count.
+     */
+    public function exactUser(string $text): ?array
+    {
+        $text = mb_strtolower(trim($text));
+        // „FIRMA\name“ → „name“ / "FIRMA\name" → "name"
+        $login = str_contains($text, '\\') ? substr($text, strrpos($text, '\\') + 1) : $text;
+        if ($login === '') {
+            return null;
+        }
+        $error = null;
+        $named = [];
+        try {
+            if ($directory = Directory::fromSettings()) {
+                $hit = $directory->find($login);
+                if ($hit && (str_contains($login, '@') || $hit['username'] === $login)) {
+                    return $hit;
+                }
+                foreach ($directory->search($login, 50) as $entry) {
+                    if (mb_strtolower($entry['name']) === $text) {
+                        $named[$entry['username']] = $entry;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            $error = $e;
+        }
+        foreach (User::where('active', true)->get() as $user) {
+            $entry = ['username' => $user->username, 'name' => $user->name, 'mail' => $user->email, 'department' => $user->department];
+            if (in_array($login, [$user->username, mb_strtolower((string) $user->email)], true)) {
+                return $entry;
+            }
+            if (mb_strtolower($user->name) === $text) {
+                $named[$user->username] ??= $entry;
+            }
+        }
+        if ($named === [] && $error) {
+            throw $error;
+        }
+
+        return count($named) === 1 ? reset($named) : null;
+    }
+
+    /**
+     * Angaben zum Vorgesetzten für einen neuen Vorgang. Der Vorgang entsteht
+     * immer; der zweite Wert ist null oder ein Hinweis für HR, was nicht stimmt.
+     *
+     * Supervisor details for a new case. The case is always created; the second
+     * value is null or a note for HR on what is wrong.
+     *
+     * @return array{0: array, 1: ?string}
+     */
+    public function supervisorFor(string $text): array
+    {
+        $details = ['supervisor_username' => trim($text), 'supervisor_name' => null, 'supervisor_email' => null, 'department' => null];
+        try {
+            $user = $this->exactUser($text);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return [$details, __('Das Verzeichnis war nicht erreichbar. Name, Abteilung und E-Mail-Adresse des Vorgesetzten fehlen, er bekommt keine E-Mail. Bitte informieren Sie ihn selbst.')];
+        }
+        if (! $user) {
+            return [$details, __('Zu „:name“ gibt es kein eindeutiges Konto. Es ging keine E-Mail an den Vorgesetzten, und er sieht den Vorgang nicht. Sie können die Angaben selbst pflegen oder den Vorgang löschen und mit dem richtigen Benutzernamen neu anlegen.', ['name' => trim($text)])];
+        }
+
+        return [[
+            'supervisor_username' => $user['username'],
+            'supervisor_name'     => $user['name'],
+            'supervisor_email'    => $user['mail'],
+            'department'          => $user['department'],
+        ], null];
+    }
+
+    /**
+     * Gruppen aus dem Verzeichnis als Rollen anlegen. Vorhandene Rollen
+     * behalten ihren Namen, auch wenn ein Admin sie anders nennt als die Gruppe.
      * Optional per Filter (Einstellung ldap_group_filter, z. B. "OB-").
      * Im Demo-Modus kommen die Rollen aus dem Demo-Verzeichnis.
      *
-     * Create or rename groups from the directory as roles.
+     * Create groups from the directory as roles. Existing roles keep their
+     * name, even if an admin calls them differently from the group.
      * Optionally via filter (setting ldap_group_filter, e.g. "OB-").
      * In demo mode the roles come from the demo directory.
      */
@@ -89,18 +175,22 @@ class LdapService
 
         $count = 0;
         $maxOrder = (int) Role::max('sort_order');
+        $known = Role::whereNotNull('ad_group_dn')->pluck('ad_group_dn')->map(fn ($dn) => Directory::normaliseDn($dn))->flip();
+        $names = [];
 
         foreach ($v->groups((string) Setting::get('ldap_group_filter', '')) as $g) {
-            $role = Role::firstOrNew(['ad_group_dn' => $g['dn']]);
-            if (! $role->exists) {
-                $role->name = $g['name'];
-                $role->sort_order = ++$maxOrder;
-                $role->in_workflow = false;   // neue Rollen erst von Hand aktivieren / activate new roles manually
-                $count++;
-            } else {
-                $role->name = $g['name'];
+            if ($known->has(Directory::normaliseDn($g['dn']))) {
+                continue;
             }
-            $role->save();
+            Role::create([
+                'name' => $g['name'], 'ad_group_dn' => $g['dn'], 'sort_order' => ++$maxOrder,
+                'in_workflow' => false,   // neue Rollen erst von Hand aktivieren / activate new roles manually
+            ]);
+            $names[] = $g['name'];
+            $count++;
+        }
+        if ($names !== []) {
+            ActivityLog::write(ActivityLog::TYPE_SETTINGS, $count . ' Rolle(n) aus Gruppen des Verzeichnisses angelegt', session('ldap_user.username') ?? 'System', null, ['Rollen' => implode(', ', $names)]);
         }
 
         return $count;

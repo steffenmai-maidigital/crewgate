@@ -132,7 +132,7 @@ class SeedDemoData extends Command
         // Demo-Kategorien und -Produkte für die Produktauswahl des Einkaufs
         // Demo categories and products for the purchasing product selection
         $furniture = \App\Models\ProductCategory::firstOrCreate(['name' => 'Möbel'], ['name_en' => 'Furniture', 'color' => '#8a5a2b', 'sort_order' => 1]);
-        $technology = \App\Models\ProductCategory::firstOrCreate(['name' => 'Technik'], ['name_en' => 'Technology', 'color' => '#14557b', 'sort_order' => 2]);
+        $technology = \App\Models\ProductCategory::firstOrCreate(['name' => 'Technik'], ['name_en' => 'Technology', 'color' => '#23438c', 'sort_order' => 2]);
 
         $furnitureField = CustomField::where('label', 'Möbelauswahl')->first();
 

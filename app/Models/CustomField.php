@@ -55,6 +55,12 @@ class CustomField extends Model
         return $this->belongsTo(Role::class);
     }
 
+    /** Angaben zu diesem Feld in Vorgängen / Values of this field in cases */
+    public function values(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(OnboardingValue::class);
+    }
+
     /**
      * Validierungsregeln für dieses Feld, geschachtelt nach Eingabe-Schlüssel
      * (z. B. ['fields.5' => [...], 'fields.5.*' => [...]]).
@@ -114,7 +120,7 @@ class CustomField extends Model
                 $key . '.*' => [\Illuminate\Validation\Rule::in($this->options ?? [])],
             ],
             self::TYPE_CHECKBOX => [
-                $key => [$required ? 'accepted' : 'nullable'],
+                $key => $required ? ['accepted'] : ['nullable', self::booleanRule()],
             ],
             self::TYPE_DATE => [
                 $key => [$base, 'date'],
@@ -123,12 +129,36 @@ class CustomField extends Model
                 $key => array_merge([$base, 'array'], $required ? ['min:1'] : []),
                 $key . '.*' => ['integer', 'exists:products,id'],
             ],
-            default => [ // Freitext / free text
+            default => [ // Freitext (Zahlen aus der API gelten auch) / free text (numbers from the API are fine too)
                 $key => array_merge(
-                    ['bail', $base, 'max:' . self::TEXT_MAX],
+                    ['bail', $base, self::scalarRule(), 'max:' . self::TEXT_MAX],
                     $this->regex ? [$this->regexGuard(), 'regex:' . $this->pattern()] : [],
                 ),
             ],
+        };
+    }
+
+    /** Einzelwert statt Liste oder Objekt, sonst Feldfehler / Single value instead of a list or object, otherwise a field error */
+    private static function scalarRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) {
+            if (! is_scalar($value)) {
+                $fail('validation.string')->translate();
+            }
+        };
+    }
+
+    /**
+     * Haken aus dem Formular (1, on) oder Wert der API (true/false, „yes“/„no“ wie gespeichert)
+     *
+     * Checkbox from the form (1, on) or value of the API (true/false, "yes"/"no" as stored)
+     */
+    private static function booleanRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) {
+            if (! is_scalar($value) || filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) === null) {
+                $fail('validation.boolean')->translate();
+            }
         };
     }
 
@@ -173,7 +203,7 @@ class CustomField extends Model
         return match ($this->type) {
             self::TYPE_MULTISELECT => $input ? json_encode(array_values((array) $input), JSON_UNESCAPED_UNICODE) : null,
             self::TYPE_PRODUCT => $input ? json_encode(array_map('intval', array_values((array) $input))) : null,
-            self::TYPE_CHECKBOX => $input ? self::CHECKBOX_YES : self::CHECKBOX_NO,
+            self::TYPE_CHECKBOX => filter_var($input, FILTER_VALIDATE_BOOL) ? self::CHECKBOX_YES : self::CHECKBOX_NO,
             default => $input !== null && $input !== '' ? (string) $input : null,
         };
     }
@@ -219,12 +249,16 @@ class CustomField extends Model
             $products = Product::whereIn('id', $ids)->get();
             $sum = $products->whereNotNull('price')->sum('price');
 
-            $text = $products->map(fn ($p) => $p->label())->implode('; ');
+            // Gelöschte Produkte benennen statt der bloßen Nummer
+            // Name deleted products instead of the bare number
+            $text = $products->map(fn ($p) => $p->label())
+                ->concat(collect($ids)->diff($products->pluck('id'))->map(fn ($id) => __('gelöschtes Produkt (Nr. :nr)', ['nr' => $id])))
+                ->implode('; ');
             if ($sum > 0 && $products->count() > 1) {
-                $text .= ' – Summe: ' . number_format((float) $sum, 2, ',', '.') . ' €';
+                $text .= ' – ' . __('Summe:') . ' ' . number_format((float) $sum, 2, ',', '.') . ' €';
             }
 
-            return $text ?: $stored;
+            return $text;
         }
 
         return $stored;
